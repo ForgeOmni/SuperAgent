@@ -61,4 +61,47 @@ class ContentBlockTest extends TestCase
         $this->assertSame('let me think...', $block->thinking);
         $this->assertSame(['type' => 'thinking', 'thinking' => 'let me think...'], $block->toArray());
     }
+
+    public function test_signed_thinking_block(): void
+    {
+        $block = ContentBlock::thinking('', 'sig');
+
+        $this->assertSame(['type' => 'thinking', 'thinking' => '', 'signature' => 'sig'], $block->toArray());
+        // withMeta keeps the signature.
+        $this->assertSame('sig', $block->withMeta(['x' => 1])->signature);
+    }
+
+    public function test_redacted_thinking_block(): void
+    {
+        $block = ContentBlock::redactedThinking('enc');
+
+        $this->assertSame('redacted_thinking', $block->type);
+        $this->assertSame(['type' => 'redacted_thinking', 'data' => 'enc'], $block->toArray());
+    }
+
+    public function test_serializer_round_trips_signature_and_redacted_data(): void
+    {
+        $msg = new \SuperAgent\Messages\AssistantMessage();
+        $msg->content = [ContentBlock::thinking('t', 'sig'), ContentBlock::redactedThinking('enc')];
+        $msg->stopReason = \SuperAgent\Enums\StopReason::Refusal;
+
+        $back = \SuperAgent\Messages\MessageSerializer::decode(
+            json_decode(json_encode(\SuperAgent\Messages\MessageSerializer::encode($msg)), true)
+        );
+
+        $this->assertSame('sig', $back->content[0]->signature);
+        $this->assertSame('enc', $back->content[1]->data);
+        $this->assertSame(\SuperAgent\Enums\StopReason::Refusal, $back->stopReason);
+    }
+
+    public function test_serializer_reads_pre_signature_transcripts(): void
+    {
+        $back = \SuperAgent\Messages\MessageSerializer::decode([
+            'kind' => 'assistant',
+            'content' => [['type' => 'thinking', 'thinking' => 'old']],
+        ]);
+
+        $this->assertSame('old', $back->content[0]->thinking);
+        $this->assertNull($back->content[0]->signature);
+    }
 }

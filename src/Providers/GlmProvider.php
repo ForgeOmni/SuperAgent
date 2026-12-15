@@ -5,27 +5,33 @@ declare(strict_types=1);
 namespace SuperAgent\Providers;
 
 use SuperAgent\Exceptions\ProviderException;
+use SuperAgent\Messages\Message;
 use SuperAgent\Providers\Capabilities\SupportsReasoningEffort;
 use SuperAgent\Providers\Capabilities\SupportsThinking;
+use SuperAgent\Providers\Concerns\ResolvesModelCapabilities;
 
 /**
- * Z.AI / BigModel — GLM family (GLM-5.3, GLM-5.2, GLM-5, GLM-4.x,
- * GLM-5V-Turbo).
+ * Z.AI / BigModel — GLM family (GLM-5.4 default, 5.3 / 5.3-Flash /
+ * 5.3-FlashX, 5.2, 5.1, 5, 5-Turbo, 5V-Turbo, 4.x).
  *
  * Wire format is OpenAI-compatible at `/chat/completions`, but the base URL
  * includes the `/api/paas/v4/` path prefix so the completions path is
  * relative (`chat/completions`, not `v1/chat/completions`).
  *
- * Native reasoning controls:
- *   - `thinking: {type: enabled|disabled}` — binary on/off, opted into via
- *     `$options['thinking'] = true` or the generic `features.thinking` spec.
- *   - `reasoning_effort: "high"|"max"` — GLM-5.2's effort dial, surfaced
- *     through `SupportsReasoningEffort`. GLM-5.3 (2026-08-14) widens the
- *     dial to `low|high|max` (server default `max`) and makes thinking
- *     mandatory — `thinking.type` must stay enabled, so "off" degrades to
- *     the `low` tier instead of disabling (matching Z.AI's own Coding
- *     Plan adapters). Streamed reasoning arrives as
- *     `delta.reasoning_content` and is captured by the base class.
+ * Native reasoning controls (catalog: `thinking_always_on`,
+ * `preserved_thinking`, `tool_stream`):
+ *   - `thinking: {type: enabled|disabled}` — on thinking-always-on models
+ *     (GLM-5.4, 5.3, 5.3-FlashX) only `enabled` is accepted, so a
+ *     disable request is coerced back to `enabled`.
+ *   - `reasoning_effort` — low | high | max on always-on models (`off`
+ *     degrades to `low`); high | max on the rest (`off` disables thinking).
+ *   - `clear_thinking` — GLM-5.4 keeps prior reasoning when it is `false`
+ *     (preserved thinking); the guide recommends `false` plus effort `max`,
+ *     which this provider sends by default for preserved-thinking models.
+ *     Prior turns' reasoning is replayed as `reasoning_content`.
+ *   - `tool_stream` — stream tool-call arguments as they are generated.
+ * Streamed reasoning arrives as `delta.reasoning_content` and is captured
+ * by the base class.
  *
  * Regions:
  *   - `intl` (default) → api.z.ai          — Z.AI international
@@ -33,62 +39,62 @@ use SuperAgent\Providers\Capabilities\SupportsThinking;
  */
 class GlmProvider extends ChatCompletionsProvider implements SupportsThinking, SupportsReasoningEffort
 {
+    use ResolvesModelCapabilities;
+
     public function thinkingRequestFragment(int $budgetTokens): array
     {
-        // GLM supports `thinking: {type: "enabled"}`. It doesn't expose an
-        // explicit budget field yet, so `$budgetTokens` is advisory — we
-        // enable thinking and trust the server default.
+        // GLM exposes no budget field; `$budgetTokens` is advisory.
         return ['thinking' => ['type' => 'enabled']];
     }
 
     /**
-     * GLM effort dial. The OpenAI-compat endpoint accepts top-level
-     * `reasoning_effort` paired with `thinking: {type: enabled}`.
-     *
-     * GLM-5.3 takes the three-level dial `low|high|max` (server default
-     * `max`) and its thinking cannot be disabled — "off" maps to the `low`
-     * tier, mirroring Z.AI's Coding Plan adapters. On GLM-5.2 and earlier
-     * the dial is `high|max` (low collapses onto high) and "off" disables
-     * thinking outright. Unknown values return [] so a misconfigured
-     * caller never poisons the request.
+     * Unknown values return [] so a misconfigured caller never poisons the
+     * request.
      *
      * @return array<string, mixed>
      */
     public function reasoningEffortFragment(string $effort): array
     {
-        $tier = strtolower(trim($effort));
-
-        if ($this->isGlm53($this->model)) {
-            return match ($tier) {
-                // Thinking is mandatory on 5.3 — degrade to low, don't disable.
-                'off', 'disabled', 'none', 'false',
-                'low', 'minimal' => ['reasoning_effort' => 'low', 'thinking' => ['type' => 'enabled']],
-                'medium', 'mid', 'high', '' => ['reasoning_effort' => 'high', 'thinking' => ['type' => 'enabled']],
-                'max', 'xhigh', 'highest' => ['reasoning_effort' => 'max', 'thinking' => ['type' => 'enabled']],
-                default => [],
-            };
-        }
-
-        return match ($tier) {
-            'off', 'disabled', 'none', 'false' => ['thinking' => ['type' => 'disabled']],
-            'low', 'minimal', 'medium', 'mid', 'high', '' => ['reasoning_effort' => 'high', 'thinking' => ['type' => 'enabled']],
-            'max', 'xhigh', 'highest' => ['reasoning_effort' => 'max', 'thinking' => ['type' => 'enabled']],
-            default => [],
-        };
+        return $this->effortFragmentFor($this->model, $effort);
     }
 
     /**
-     * GLM-5.3 ids whose thinking cannot be switched off — the coding /
-     * cyber-defense post-train, including the `glm-5.3[1m]` 1M-context
-     * route. `glm-5.3-flash` is deliberately excluded: it is a separate
-     * natively-multimodal model (320B MoE / 18B active, MIT weights) and
-     * Z.ai never documented mandatory thinking for it, so it keeps the
-     * ordinary dial where `off` really disables thinking.
+     * @return array<string, mixed>
      */
-    private function isGlm53(string $modelId): bool
+    private function effortFragmentFor(string $model, string $effort): array
     {
-        $id = strtolower($modelId);
-        return str_starts_with($id, 'glm-5.3') && ! str_starts_with($id, 'glm-5.3-flash');
+        $alwaysOn = $this->thinkingAlwaysOn($model);
+        if (self::isEffortOff($effort)) {
+            if (! $alwaysOn) {
+                return ['thinking' => ['type' => 'disabled']];
+            }
+            $effort = 'low';
+        }
+        if (trim($effort) === '') {
+            $effort = 'high';
+        }
+
+        $fallback = $alwaysOn ? ['low', 'high', 'max'] : ['high', 'max'];
+        $level = self::snapEffort($effort, $this->effortLevelsFor($model, $fallback));
+        return $level === null ? [] : ['reasoning_effort' => $level, 'thinking' => ['type' => 'enabled']];
+    }
+
+    /**
+     * Catalog `thinking_always_on`, falling back to the GLM-5.3 / 5.4 ids
+     * (incl. the `glm-5.3[1m]` 1M-context route). `glm-5.3-flash` is
+     * excluded from the fallback: it keeps an ordinary on/off dial.
+     */
+    public function thinkingAlwaysOn(string $model): bool
+    {
+        $id = strtolower($model);
+        $fallback = str_starts_with($id, 'glm-5.4')
+            || (str_starts_with($id, 'glm-5.3') && ! str_starts_with($id, 'glm-5.3-flash'));
+        return $this->capabilityFlag($model, 'thinking_always_on', $fallback);
+    }
+
+    public function preservesThinking(string $model): bool
+    {
+        return $this->capabilityFlag($model, 'preserved_thinking', str_starts_with(strtolower($model), 'glm-5.4'));
     }
 
     protected function providerName(): string
@@ -115,11 +121,22 @@ class GlmProvider extends ChatCompletionsProvider implements SupportsThinking, S
 
     protected function defaultModel(): string
     {
-        // GLM-5.3's standalone API is GA with published per-token pricing
-        // ($1.40 / $0.26 cached / $4.40 per M — identical to 5.2), so the
-        // default moves up from 5.2. Thinking is mandatory on 5.3 ids; see
-        // reasoningEffortFragment().
-        return 'glm-5.3';
+        return 'glm-5.4';
+    }
+
+    /**
+     * Replay prior reasoning as `reasoning_content` on preserved-thinking
+     * models (GLM-5.4 with `clear_thinking: false`).
+     *
+     * @param Message[] $messages
+     * @return list<array<string, mixed>>
+     */
+    public function formatMessages(array $messages): array
+    {
+        if ($this->preservesThinking($this->model)) {
+            return $this->encodeWithReasoningReplay($messages);
+        }
+        return parent::formatMessages($messages);
     }
 
     /**
@@ -137,16 +154,23 @@ class GlmProvider extends ChatCompletionsProvider implements SupportsThinking, S
      *   $options['thinking']         — true | 'enabled' | 'disabled'
      *                                  | ['type' => 'enabled', ...]
      *   $options['reasoning_effort'] — 'off' | 'low'…'high' | 'max'
+     *   $options['clear_thinking']   — bool (preserved-thinking models
+     *                                  default to false)
+     *   $options['tool_stream']      — bool, stream tool-call arguments
      *
-     * `reasoning_effort` wins over a bare `thinking` toggle when both are set
-     * (it carries the more specific intent), matching DeepSeek / MiniMax.
+     * `reasoning_effort` wins over a bare `thinking` toggle when both are set.
+     * Preserved-thinking models (GLM-5.4) default to `clear_thinking: false`
+     * and effort `max`, as Z.ai's guide recommends.
      *
      * @param array<string, mixed> $body
      * @param array<string, mixed> $options
      */
     protected function customizeRequestBody(array &$body, array $options): void
     {
-        // Native thinking field. `true` / 'enabled' / ['type' => 'enabled', ...] all work.
+        $model = (string) ($body['model'] ?? $this->model);
+        $alwaysOn = $this->thinkingAlwaysOn($model);
+        $preserved = $this->preservesThinking($model);
+
         if (isset($options['thinking']) && $options['thinking'] !== false) {
             $body['thinking'] = match (true) {
                 is_array($options['thinking']) => $options['thinking'],
@@ -155,11 +179,29 @@ class GlmProvider extends ChatCompletionsProvider implements SupportsThinking, S
             };
         }
 
-        // GLM-5.2 effort dial — deep-merges `reasoning_effort` + `thinking`.
         if (isset($options['reasoning_effort']) && is_string($options['reasoning_effort'])) {
-            foreach ($this->reasoningEffortFragment($options['reasoning_effort']) as $k => $v) {
+            foreach ($this->effortFragmentFor($model, $options['reasoning_effort']) as $k => $v) {
                 $body[$k] = $v;
             }
+        } elseif ($preserved) {
+            // Recommended default; thinking is already on, so only the dial.
+            $body['reasoning_effort'] = $this->effortFragmentFor($model, 'max')['reasoning_effort'] ?? 'max';
+        }
+
+        // Thinking cannot be switched off on these models — `enabled` is the
+        // only accepted type.
+        if ($alwaysOn && isset($body['thinking']['type']) && $body['thinking']['type'] !== 'enabled') {
+            $body['thinking']['type'] = 'enabled';
+        }
+
+        if (array_key_exists('clear_thinking', $options)) {
+            $body['clear_thinking'] = (bool) $options['clear_thinking'];
+        } elseif ($preserved) {
+            $body['clear_thinking'] = false;
+        }
+
+        if (isset($options['tool_stream'])) {
+            $body['tool_stream'] = (bool) $options['tool_stream'];
         }
     }
 }

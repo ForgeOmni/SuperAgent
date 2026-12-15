@@ -4,40 +4,33 @@ declare(strict_types=1);
 
 namespace SuperAgent\Providers;
 
-use Generator;
-use SuperAgent\Conversation\Encoder\OpenAIChatEncoder;
 use SuperAgent\Exceptions\ProviderException;
-use SuperAgent\Messages\AssistantMessage;
-use SuperAgent\Messages\ContentBlock;
 use SuperAgent\Messages\Message;
 use SuperAgent\Providers\Capabilities\SupportsReasoningEffort;
 use SuperAgent\Providers\Capabilities\SupportsThinking;
+use SuperAgent\Providers\Concerns\ResolvesModelCapabilities;
 
 /**
- * DeepSeek — V4.1 / V4 family (deepseek-flash / deepseek-v4-pro) and the
- * legacy V3 / R1 ids that retired 2026-07-24.
+ * DeepSeek — `deepseek-flash` (V4.1 Flash) and `deepseek-v4-pro`.
  *
- * `deepseek-flash` (V4.1 Flash, GA 2026-09-10) is the first model of
- * DeepSeek's new architecture family and the provider default: native
- * multimodal visual understanding, 1M ctx / 384K max output. It retires
- * V4 Flash and V4 Flash Vision Exp, whose ids are temporarily routed to
- * it for compatibility. V4-Pro went GA 2026-08-13 (model version
- * DeepSeek-V4-Pro-0813; same `deepseek-v4-pro` endpoint id) and keeps
- * serving past its announced 2026-09-14 sunset at unchanged billing. GA adds a genuine three-level
- * `reasoning_effort` dial (`low` | `high` | `max`) and Responses-API
- * support upstream (this provider stays on the Chat Completions shape).
- * Pricing moves to a peak / off-peak model 2026-08-16 16:00 UTC (peak
- * 01:00-04:00 + 06:00-10:00 UTC at 2x the off-peak base).
+ * Those two ids are the whole public lineup: `deepseek-chat` /
+ * `deepseek-reasoner` retired 2026-07-24 and `deepseek-v4-flash` is
+ * retired (auto-routed to `deepseek-flash`). `deepseek-flash` serves
+ * V4.1-Flash-1214 since 2026-12-14, which adds Computer Use and parallel
+ * tool calls. Both models: 1M ctx, up to 384K output, thinking ON by
+ * default with a non-thinking mode, `reasoning_effort` low | high | max,
+ * tools, JSON output, chat prefix completion; only Flash takes images.
+ * FIM works only in non-thinking mode. Peak hours (01-04 + 06-10 UTC,
+ * Mon-Fri) bill 2x — see CostCalculator.
  *
- * Wire format is OpenAI-compatible at `/v1/chat/completions`. The same
- * endpoint exposes an Anthropic-compatible mode at `/anthropic/...` —
- * callers who need that route configure `provider=anthropic` with
- * `base_url=https://api.deepseek.com/anthropic` instead; this provider
- * sticks to the OpenAI shape.
+ * Wire format is OpenAI-compatible at `/v1/chat/completions`. DeepSeek also
+ * serves Responses and Anthropic-compatible routes — callers who need the
+ * Anthropic route configure `provider=anthropic` with
+ * `base_url=https://api.deepseek.com/anthropic`; this provider sticks to
+ * the Chat Completions shape.
  *
- * Multi-upstream: the same DeepSeek V4 weights are hosted on a handful
- * of inference vendors that relay an OpenAI-compat endpoint. Set
- * `upstream` to one of:
+ * Multi-upstream: the same weights are hosted on a handful of inference
+ * vendors that relay an OpenAI-compat endpoint. Set `upstream` to one of:
  *
  *   deepseek (default) — api.deepseek.com
  *   beta               — api.deepseek.com/beta (FIM / prefix completions)
@@ -50,37 +43,34 @@ use SuperAgent\Providers\Capabilities\SupportsThinking;
  * The `region` key is preserved as an alias for `upstream` for
  * backward compatibility (default / beta / cn → DeepSeek-native).
  *
- * V4 specifics surfaced here:
- *   - Thinking / Non-Thinking are a single-model toggle. We enable it
- *     via `thinking: {type: enabled}` (the same shape Anthropic +
- *     GLM use); DeepSeek's server tolerates the field on V4 and ignores
- *     it on V3 / R1 (R1 is always-thinking; V3 is never-thinking).
- *   - **Reasoning-content replay (V4 §5.1.1 Interleaved Thinking)** —
- *     in V4 thinking mode, every assistant message that carries
- *     `tool_calls` MUST include the `reasoning_content` field on the
- *     wire when replayed in a later request, or the API rejects the
- *     payload with HTTP 400. We preserve the `thinking` ContentBlock
- *     on each AssistantMessage and re-emit it as `reasoning_content`,
- *     and as a final safety net we run a sanitizer that forces a
- *     `(reasoning omitted)` placeholder on any assistant+tool_calls
- *     that slipped through without one (e.g. sessions restored from
- *     disk before this code shipped, sub-agents adding messages by
- *     hand, etc.). Same final-pass sanitizer pattern DeepSeek-TUI
- *     uses to bullet-proof the request.
- *   - Reasoning chain arrives as `delta.reasoning_content` — handled in
- *     `ChatCompletionsProvider::parseSSEStream()` shared logic, which
- *     emits a separate `thinking` ContentBlock at end-of-stream.
- *   - Context cache: automatic, per-account, no opt-in field. Cache
- *     reads come back as `prompt_tokens_details.cached_tokens` (the
- *     standard OpenAI-style shape) — base parser already plumbs that
- *     into `Usage::cacheReadInputTokens`, and `CostCalculator` applies
- *     the 1/10 read price.
- *   - Beta endpoint (`https://api.deepseek.com/beta`) exposes FIM /
- *     prefix completions for code use cases; the dedicated
- *     {@see DeepSeekProvider::completeFim()} helper hits it.
+ * Request knobs surfaced here:
+ *   - `thinking` / `reasoning_effort` — `off` switches to non-thinking
+ *     mode; other values snap onto the model's effort levels
+ *     (catalog `effort_levels`, fallback low | high | max).
+ *   - **Reasoning-content replay** — in thinking mode every assistant
+ *     message that carries `tool_calls` MUST include `reasoning_content`
+ *     when replayed, or the API rejects the payload with HTTP 400. We
+ *     re-emit each turn's `thinking` block as `reasoning_content`, and a
+ *     final-pass sanitizer forces a `(reasoning omitted)` placeholder on
+ *     any assistant+tool_calls that slipped through without one.
+ *   - `builtin_tools` — DeepSeek's server-side tools (since 2026-11-13):
+ *     `deepseek_web_search`, `deepseek_read_url`, deep-thinking search,
+ *     file input, safety checks, Computer Use on Flash. Each entry is a
+ *     type string or a full tool object and is appended to `tools`.
+ *     Safety checks must be enabled for public-facing apps.
+ *   - `parallel_tool_calls` — passed through (V4.1 Flash).
+ *   - Context cache: automatic; reads come back as
+ *     `prompt_tokens_details.cached_tokens` / `prompt_cache_hit_tokens`.
+ *   - FIM / prefix completion lives on the beta endpoint; see
+ *     {@see DeepSeekProvider::completeFim()}.
  */
 class DeepSeekProvider extends ChatCompletionsProvider implements SupportsThinking, SupportsReasoningEffort
 {
+    use ResolvesModelCapabilities;
+
+    /** Effort dial when the catalog has no `effort_levels` for the id. */
+    private const FALLBACK_EFFORT_LEVELS = ['low', 'high', 'max'];
+
     /** @var array<string, string> upstream id → base URL */
     private const UPSTREAM_MAP = [
         'deepseek'   => 'https://api.deepseek.com',
@@ -119,12 +109,9 @@ class DeepSeekProvider extends ChatCompletionsProvider implements SupportsThinki
     }
 
     /**
-     * V4 wires thinking through the same `thinking: {type: enabled}` field
-     * Anthropic and GLM use. DeepSeek's docs don't expose an explicit token
-     * budget yet — the server controls it server-side based on the model
-     * tier (V4-Pro thinks more aggressively than V4-Flash). Budget is
-     * advisory; we still pass `enabled` so the model emits its
-     * reasoning_content channel for callers that want it.
+     * Thinking is on by default on both models; sending
+     * `thinking: {type: enabled}` keeps it explicit. DeepSeek exposes no
+     * token budget, so `$budgetTokens` is advisory.
      */
     public function thinkingRequestFragment(int $budgetTokens): array
     {
@@ -132,13 +119,9 @@ class DeepSeekProvider extends ChatCompletionsProvider implements SupportsThinki
     }
 
     /**
-     * Four tiers, normalised per the V4 GA thinking-mode docs
-     * (requested efforts map low→low, medium/high→high, xhigh/max→max):
-     *
-     *   off  → disable thinking outright
-     *   low  → shallow CoT (new with V4 GA; preview collapsed it to high)
-     *   high → standard thinking budget (server default)
-     *   max  → V4-Pro "think harder"; expensive, deepest CoT
+     * `off` switches to non-thinking mode; every other value snaps onto the
+     * model's effort levels (catalog `effort_levels`, fallback
+     * low | high | max — so `medium` → high, `xhigh` → max).
      *
      * NVIDIA NIM nests its switches under `chat_template_kwargs`;
      * everyone else accepts the top-level `reasoning_effort` +
@@ -147,24 +130,23 @@ class DeepSeekProvider extends ChatCompletionsProvider implements SupportsThinki
      */
     public function reasoningEffortFragment(string $effort): array
     {
-        $normalised = strtolower(trim($effort));
         $isNim = $this->resolvedUpstream() === 'nvidia_nim';
 
-        return match ($normalised) {
-            'off', 'disabled', 'none', 'false' => $isNim
+        if (self::isEffortOff($effort)) {
+            return $isNim
                 ? ['chat_template_kwargs' => ['thinking' => false]]
-                : ['thinking' => ['type' => 'disabled']],
-            'low', 'minimal' => $isNim
-                ? ['chat_template_kwargs' => ['thinking' => true, 'reasoning_effort' => 'low']]
-                : ['reasoning_effort' => 'low', 'thinking' => ['type' => 'enabled']],
-            'medium', 'mid', 'high', '' => $isNim
-                ? ['chat_template_kwargs' => ['thinking' => true, 'reasoning_effort' => 'high']]
-                : ['reasoning_effort' => 'high', 'thinking' => ['type' => 'enabled']],
-            'max', 'xhigh', 'highest' => $isNim
-                ? ['chat_template_kwargs' => ['thinking' => true, 'reasoning_effort' => 'max']]
-                : ['reasoning_effort' => 'max', 'thinking' => ['type' => 'enabled']],
-            default => [],
-        };
+                : ['thinking' => ['type' => 'disabled']];
+        }
+
+        $requested = trim($effort) === '' ? 'high' : $effort;
+        $level = self::snapEffort($requested, $this->effortLevelsFor($this->model, self::FALLBACK_EFFORT_LEVELS));
+        if ($level === null) {
+            return [];
+        }
+
+        return $isNim
+            ? ['chat_template_kwargs' => ['thinking' => true, 'reasoning_effort' => $level]]
+            : ['reasoning_effort' => $level, 'thinking' => ['type' => 'enabled']];
     }
 
     protected function providerName(): string
@@ -209,46 +191,25 @@ class DeepSeekProvider extends ChatCompletionsProvider implements SupportsThinki
     }
 
     /**
-     * Default to V4-Flash. V4-Pro is more capable but also ~4x the cost;
-     * Flash matches the price/quality the legacy `deepseek-chat` users
-     * already paid for and is what DeepSeek currently routes the retired
-     * `deepseek-chat` / `deepseek-reasoner` aliases to.
+     * V4.1 Flash: the cheaper tier, and the only one that takes images,
+     * runs Computer Use and parallel tool calls. Pick `deepseek-v4-pro`
+     * explicitly for the heavier model.
      */
     protected function defaultModel(): string
     {
-        // V4.1 Flash — `deepseek-v4-flash` now merely routes here.
         return 'deepseek-flash';
     }
 
     /**
-     * Override the encoder so V4 thinking mode's `reasoning_content`
-     * survives the round-trip. The base OpenAIChatEncoder drops
-     * thinking blocks (correct for OpenAI proper); we re-attach them
-     * to the assistant wire message as `reasoning_content` so the
-     * Interleaved-Thinking replay rule is honored.
+     * Replay each assistant turn's reasoning as `reasoning_content` —
+     * required on tool-call turns in thinking mode.
      *
      * @param Message[] $messages
      * @return list<array<string, mixed>>
      */
     public function formatMessages(array $messages): array
     {
-        $encoder = new OpenAIChatEncoder();
-        $out = [];
-        foreach ($messages as $m) {
-            $entries = $encoder->encode([$m]);
-            if ($m instanceof AssistantMessage && $entries !== []) {
-                $reasoning = $this->extractReasoning($m);
-                if ($reasoning !== '') {
-                    // The encoder produces exactly one entry per
-                    // AssistantMessage — attach reasoning_content there.
-                    $entries[0]['reasoning_content'] = $reasoning;
-                }
-            }
-            foreach ($entries as $e) {
-                $out[] = $e;
-            }
-        }
-        return $out;
+        return $this->encodeWithReasoningReplay($messages);
     }
 
     /**
@@ -260,7 +221,11 @@ class DeepSeekProvider extends ChatCompletionsProvider implements SupportsThinki
         // Direct `thinking` knob — same shape FeatureDispatcher would
         // produce, but exposed as a top-level option for callers who
         // don't go through the features API.
-        if (isset($options['thinking']) && $options['thinking'] !== false) {
+        // Thinking is on by default, so `false` is the meaningful value:
+        // it selects non-thinking mode.
+        if (array_key_exists('thinking', $options) && $options['thinking'] === false) {
+            $body['thinking'] = ['type' => 'disabled'];
+        } elseif (isset($options['thinking'])) {
             $body['thinking'] = is_array($options['thinking'])
                 ? $options['thinking']
                 : ['type' => 'enabled'];
@@ -277,7 +242,24 @@ class DeepSeekProvider extends ChatCompletionsProvider implements SupportsThinki
             }
         }
 
-        // Final-pass sanitizer: V4 thinking mode rejects any assistant
+        // Server-side built-in tools (web search, read URL, file input,
+        // safety checks, Computer Use on Flash) ride the `tools` array
+        // next to the caller's function tools.
+        if (isset($options['builtin_tools']) && is_array($options['builtin_tools'])) {
+            foreach ($options['builtin_tools'] as $tool) {
+                if (is_string($tool) && $tool !== '') {
+                    $body['tools'][] = ['type' => $tool];
+                } elseif (is_array($tool) && isset($tool['type'])) {
+                    $body['tools'][] = $tool;
+                }
+            }
+        }
+
+        if (isset($options['parallel_tool_calls']) && ! empty($body['tools'])) {
+            $body['parallel_tool_calls'] = (bool) $options['parallel_tool_calls'];
+        }
+
+        // Final-pass sanitizer: thinking mode rejects any assistant
         // message with `tool_calls` that lacks `reasoning_content`.
         // After all other body assembly is done — formatMessages,
         // FeatureDispatcher, extra_body — we walk the messages array
@@ -334,6 +316,9 @@ class DeepSeekProvider extends ChatCompletionsProvider implements SupportsThinki
      */
     private function shouldReplayReasoningContent(string $model, array $options): bool
     {
+        if (array_key_exists('thinking', $options) && $options['thinking'] === false) {
+            return false;
+        }
         $effort = $options['reasoning_effort'] ?? null;
         if (is_string($effort)) {
             $normalised = strtolower(trim($effort));
@@ -345,23 +330,20 @@ class DeepSeekProvider extends ChatCompletionsProvider implements SupportsThinki
     }
 
     /**
-     * V3.2 / V4 / R-series / `*-reasoning` / `*-thinking` model ids
-     * trigger the reasoning_content replay rule. Older non-reasoning
-     * V3 / V2 ids do not. Public so other call sites (compactor,
-     * model resolver) can ask the same question.
+     * Both current models think by default, so a replayed tool-call turn
+     * needs `reasoning_content`. Catalog `thinking` decides for known ids;
+     * relay-prefixed ids (`deepseek/deepseek-v4-pro`, …) fall back to the
+     * id. Public so other call sites (compactor, model resolver) can ask
+     * the same question.
      */
     public static function requiresReasoningContent(string $model): bool
     {
+        $caps = ModelCatalog::capabilitiesFor($model);
+        if (array_key_exists('thinking', $caps)) {
+            return (bool) $caps['thinking'];
+        }
         $lower = strtolower($model);
-        if (strpos($lower, 'deepseek-v3.2') !== false) return true;
-        if (strpos($lower, 'deepseek-v4') !== false) return true;
-        if (strpos($lower, 'deepseek-flash') !== false) return true;
-        if (strpos($lower, 'reasoner') !== false) return true;
-        if (strpos($lower, '-reasoning') !== false) return true;
-        if (strpos($lower, '-thinking') !== false) return true;
-        // R-series: deepseek-r1, deepseek-r1-distill-*, etc.
-        if (preg_match('/deepseek-r\d/', $lower) === 1) return true;
-        return false;
+        return str_contains($lower, 'deepseek-v4') || str_contains($lower, 'deepseek-flash');
     }
 
     /**
@@ -388,7 +370,9 @@ class DeepSeekProvider extends ChatCompletionsProvider implements SupportsThinki
      * is built around chat-completions deltas anyway.
      *
      * Requires `region: 'beta'` (or `upstream: 'beta'`); raises
-     * otherwise rather than silently routing to a wrong endpoint.
+     * otherwise rather than silently routing to a wrong endpoint. FIM
+     * only works in non-thinking mode, and both models think by default,
+     * so the request switches thinking off.
      *
      * @param array<string, mixed> $options
      */
@@ -410,6 +394,7 @@ class DeepSeekProvider extends ChatCompletionsProvider implements SupportsThinki
             'max_tokens'  => (int) ($options['max_tokens'] ?? 256),
             'temperature' => (float) ($options['temperature'] ?? 0.0),
             'stream'      => false,
+            'thinking'    => ['type' => 'disabled'],
         ];
         if (isset($options['top_p'])) {
             $body['top_p'] = (float) $options['top_p'];

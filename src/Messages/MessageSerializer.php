@@ -118,6 +118,11 @@ final class MessageSerializer
             // Carried provider detail (Gemini thought signatures): a resumed
             // conversation has to replay a tool call exactly as it arrived.
             'meta' => $block->meta,
+            // Anthropic thinking signatures / redacted payloads: a replayed
+            // thinking block without them is rejected. Absent in transcripts
+            // written before 1.3.0, which decode to null.
+            'signature' => $block->signature,
+            'data' => $block->data,
         ];
     }
 
@@ -134,6 +139,8 @@ final class MessageSerializer
             isError: $data['is_error'] ?? null,
             thinking: $data['thinking'] ?? null,
             meta: is_array($data['meta'] ?? null) ? $data['meta'] : null,
+            signature: isset($data['signature']) ? (string) $data['signature'] : null,
+            data: isset($data['data']) ? (string) $data['data'] : null,
         );
     }
 }

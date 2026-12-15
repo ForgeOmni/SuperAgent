@@ -3,7 +3,7 @@
 [![PHP 版本](https://img.shields.io/badge/php-%3E%3D8.1-blue)](https://www.php.net/)
 [![Laravel 版本](https://img.shields.io/badge/laravel-%3E%3D10.0-orange)](https://laravel.com)
 [![许可证](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![版本](https://img.shields.io/badge/version-1.2.1-purple)](https://github.com/forgeomni/superagent)
+[![版本](https://img.shields.io/badge/version-1.2.5-purple)](https://github.com/forgeomni/superagent)
 
 > **🌍 语言**: [English](README.md) | [中文](README_CN.md) | [Français](README_FR.md)
 > **📖 文档**: [安装](INSTALL_CN.md) · [Installation EN](INSTALL.md) · [Installation FR](INSTALL_FR.md) · [高级用法](docs/ADVANCED_USAGE_CN.md) · [API 文档](docs/)
@@ -17,7 +17,7 @@ superagent "修复 src/Auth/ 里的登录 bug"
 ```php
 $agent = new SuperAgent\Agent([
     'provider' => 'openai-responses',
-    'model'    => 'gpt-5',
+    'model'    => 'gpt-6.3-astra',
 ]);
 
 $result = $agent->run('用一段话总结 docs/ADVANCED_USAGE.md');
@@ -32,14 +32,14 @@ echo $result->text();
 - [Provider 与认证](#provider-与认证)
 - [OpenAI Responses API](#openai-responses-api)
 - [跨 Provider 切换](#跨-provider-切换)
-- [Fable 5.1](#fable-51)
-- [Opus 5](#opus-5)
-- [GPT-6 Astra / GPT-5.6](#gpt-6-astra--gpt-56-sol--terra--luna)
-- [Grok 4.6](#grok-46)
+- [Fable 5.2](#fable-52)
+- [Opus 5.5](#opus-55)
+- [GPT-6.3 Astra / GPT-6 家族](#gpt-63-astra--gpt-6-家族)
+- [Grok 4.7](#grok-47)
 - [DeepSeek V4.1 / V4](#deepseek-v41--v4)
 - [Meta Muse Spark](#meta-model-api--muse-spark)
-- [MiniMax M3](#minimax-m3)
-- [GLM-5.3 / 5.3-Flash](#glm-53--53-flash)
+- [MiniMax M4](#minimax-m4)
+- [GLM-5.4 / 5.3-Flash](#glm-54--53-flash)
 - [Goal mode（codex `/goal` 对齐）](#goal-modecodex-goal-对齐-v098)
 - [Profile 与工具策略](#profile-与工具策略-v120)
 - [延迟工具结果](#延迟工具结果-v120)
@@ -110,22 +110,22 @@ superagent "检查 composer.json，告诉我这个项目目标 PHP 版本"
 
 | 注册表 key | Provider | 说明 |
 |---|---|---|
-| `anthropic` | Anthropic | API key 或已存的 Claude Code OAuth；默认 `claude-opus-5` *(v1.1.10)*，旗舰 `claude-fable-5-1` *(Fable 5.1，v1.1.12)* + `claude-sonnet-5` —— 自适应思考 + effort 档位 *(Fable 5 / Sonnet 5，v1.1.5)* |
-| `openai` | OpenAI Chat Completions (`/v1/chat/completions`) | API key、`OPENAI_ORGANIZATION` / `OPENAI_PROJECT`；catalog 收录 GPT-5.6 Sol / Terra / Luna *(v1.1.6)*；仍在服务的存量型号 GPT-5.5 / 5.4 / 5.4-mini / 5.3-codex / 5.2 / 5.1-codex-max *(v1.1.8–1.1.9)* |
-| `openai-responses` | OpenAI Responses API (`/v1/responses`) | 默认 `gpt-6-astra` —— effort `low…max`（无 `none`）、异步工具、`reasoning.mode: pro`、显式缓存 *(GPT-6 Astra，v1.1.12)*；[下方专门小节](#openai-responses-api) |
-| `openrouter` | OpenRouter | API key |
-| `gemini` | Google Gemini | API key；默认 `gemini-3.8-flash` —— thinking_level 档位 + grounding *(Gemini 3.8 Flash，v1.1.12)* |
-| `kimi` | Moonshot Kimi（默认 Kimi K3）| API key；region `intl` / `cn` / `code`（OAuth）；默认 `kimi-k3` —— 2.8T MoE，1M ctx，thinking 常开，图像/视频 *(Kimi K3，v1.1.7)*；catalog 收录 `kimi-for-coding`（Kimi Code 订阅，region `code`）*(v1.1.8)* |
-| `qwen` | 阿里 Qwen（OpenAI 兼容，默认）| API key；region `intl` / `us` / `cn` / `hk` / `code`（OAuth + PKCE）；默认 `qwen3.8-max-0902` —— 多模态旗舰快照 *(Qwen3.8-Max-0902，v1.1.12)* |
+| `anthropic` | Anthropic | API key 或已存的 Claude Code OAuth；默认 `claude-opus-5-5`，旗舰 `claude-fable-5-2`，另有 `claude-sonnet-5-5` + `claude-haiku-5-5` —— 自适应思考 + effort 档位 *（Claude 5 代自 v1.1.5 起）* |
+| `openai` | OpenAI Chat Completions (`/v1/chat/completions`) | API key、`OPENAI_ORGANIZATION` / `OPENAI_PROJECT`；默认 `gpt-6.3-astra`；catalog 收录 GPT-6.x Astra / Sol / Terra / Luna 与 GPT-5.6 Sol / Terra / Luna；仍在服务的存量型号 GPT-5.5 / 5.4 / 5.4-mini / 5.2 |
+| `openai-responses` | OpenAI Responses API (`/v1/responses`) | 默认 `gpt-6.3-astra` —— effort `low…max`（无 `none`）、异步工具、`reasoning.mode: pro`、显式缓存 *（GPT-6 Astra 自 v1.1.12 起）*；[下方专门小节](#openai-responses-api) |
+| `openrouter` | OpenRouter | API key；默认 `anthropic/claude-sonnet-5.5` |
+| `gemini` | Google Gemini | API key；默认 `gemini-4-hydrogen` —— thinking_level 档位 + grounding；catalog 收录 `gemini-4-neon` / `gemini-4-carbon` / `gemini-3.8-flash` |
+| `kimi` | Moonshot Kimi（默认 Kimi K3.1 Pro）| API key；region `intl` / `cn` / `code`（OAuth）；默认 `kimi-k3.1-pro` —— 1M ctx，thinking 常开，图像/视频；`kimi-k3` 仍在服务；catalog 收录 `kimi-for-coding`（Kimi Code 订阅，region `code`）*(v1.1.8)* |
+| `qwen` | 阿里 Qwen（OpenAI 兼容，默认）| API key；region `intl` / `us` / `cn` / `hk` / `code`（OAuth + PKCE）；默认 `qwen4-max` —— 1M ctx，thinking + `reasoning_effort` 档位；`qwen3.8-max-0902` 仍在服务 |
 | `qwen-native` | 阿里 Qwen（DashScope 原生 body）| 保留给依赖 `parameters.thinking_budget` 的调用方 |
-| `glm` | BigModel GLM（默认 GLM-5.3）| API key；region `intl` / `cn`；thinking + reasoning-effort 档位 *(GLM-5.3 默认 + GLM-5.3-Flash，v1.1.12；GLM-5.3 档位，v1.1.11)* |
-| `meta` | Meta Model API（Muse Spark）| API key（`META_API_KEY` / `MODEL_API_KEY`）；OpenAI 兼容，位于 `api.meta.ai`；默认 `muse-spark-1.3` —— 推理常开（`minimal…max`，没有关闭档）、1M ctx、文本/图像/视频/音频/PDF 输入、搜索接地 *(v1.1.13)* |
+| `glm` | BigModel GLM（默认 GLM-5.4）| API key；region `intl` / `cn`；thinking + reasoning-effort 档位；`glm-5.3` / `glm-5.3-flash` 仍在服务 *（GLM-5.3 档位自 v1.1.11 起）* |
+| `meta` | Meta Model API（Muse Spark）| API key（`META_API_KEY` / `MODEL_API_KEY`）；OpenAI 兼容，位于 `api.meta.ai`；默认 `muse-spark-1.3` —— 推理常开（`minimal…max`，没有关闭档）、1M ctx、文本/图像/视频/音频/PDF 输入、搜索接地 *(v1.1.13)*；catalog 收录 `muse-wonder-1.0` / `muse-ember-1.1` |
 | `meta-responses` | Meta Model API —— Responses 路由 | 同一把 key / 同一批模型；`POST /v1/responses` —— 推理可跨轮复用（加密回放或 `previous_response_id`）、服务端状态 *(v1.1.14)*；后台任务 —— submit / poll / fetch / cancel / delete *(v1.1.15)* |
-| `minimax` | MiniMax（默认 M3） | API key；region `intl` / `cn`；交错式思考 + 原生图像/视频 *(M3，v1.1.1)* |
-| `deepseek` | DeepSeek V4 | API key；upstream `deepseek` / `beta` / `cn` / `nvidia_nim` / `fireworks` / `novita` / `openrouter` / `sglang` *（v0.9.6 起，多上游 v0.9.8）* |
-| `grok` | xAI Grok | API key（`XAI_API_KEY` / `GROK_API_KEY`）；OpenAI 兼容，`api.x.ai`；默认 `grok-4.6` —— reasoning-effort 档位（含 `xhigh`）+ cache 绑定 *（Grok 4.6，v1.1.11；v1.0.8 起）* |
-| `bedrock` | AWS Bedrock | AWS SigV4 |
-| `ollama` | 本地 Ollama daemon | 无需 auth — 默认 localhost:11434 |
+| `minimax` | MiniMax（默认 M4） | API key；region `intl` / `cn`；思考常开 + 原生图像/视频；`MiniMax-M3` / `MiniMax-M3.1-Flash` 仍在服务 *（MiniMax 原生 provider 自 v1.1.1 起）* |
+| `deepseek` | DeepSeek V4.1 Flash / V4 Pro | API key；默认 `deepseek-flash`；upstream `deepseek` / `beta` / `cn` / `nvidia_nim` / `fireworks` / `novita` / `openrouter` / `sglang` *（v0.9.6 起，多上游 v0.9.8）* |
+| `grok` | xAI Grok | API key（`XAI_API_KEY` / `GROK_API_KEY`）；OpenAI 兼容，`api.x.ai`；默认 `grok-4.7` —— reasoning-effort 档位（含 `xhigh`）+ cache 绑定 *（v1.0.8 起）* |
+| `bedrock` | AWS Bedrock | AWS SigV4；默认 `global.anthropic.claude-sonnet-5-5` |
+| `ollama` | 本地 Ollama daemon | 无需 auth — 默认 localhost:11434；默认模型 `gemma4` |
 | `lmstudio` | 本地 LM Studio server | 占位 auth — 默认 localhost:1234 *（v0.9.1 起）* |
 
 认证方式，按优先级：
@@ -169,7 +169,7 @@ superagent models list                 # 显示合并后的 catalog
 superagent models status               # catalog 来源 + age
 ```
 
-内置 catalog 还会和本机安装的各家 AI CLI（Claude Code、Codex CLI、Copilot CLI、kimi-cli、cursor-agent、grok CLI）对账同步。仅由订阅制 CLI 证实的条目不带单 token 定价 —— `CostCalculator` 回退到同系列前缀费率；`cursor` 块（`composer-2.5`、`cursor-grok-4.5-high`）是纯目录参考数据：Cursor 没有公开 API，有意不作为可调用的 provider。*(v1.1.8–1.1.9)*
+内置 catalog 还会和本机安装的各家 AI CLI（Claude Code、Codex CLI、Copilot CLI、kimi-cli、cursor-agent、grok CLI）对账同步。仅由订阅制 CLI 证实的条目不带单 token 定价 —— `CostCalculator` 回退到同系列前缀费率；`cursor` 块（`composer-2.5`、`cursor-grok-4.7-high`）是纯目录参考数据：Cursor 没有公开 API，有意不作为可调用的 provider。*(v1.1.8–1.1.9)*
 
 *v0.9.0 起*
 
@@ -195,7 +195,7 @@ superagent models status               # catalog 来源 + age
 ```php
 $agent = new Agent([
     'provider' => 'openai-responses',
-    'model'    => 'gpt-6-astra',   // 默认；`gpt-6` / `astra` 别名解析到此
+    'model'    => 'gpt-6.3-astra',   // 默认；`gpt-6` / `astra` 别名解析到此
 ]);
 
 $result = $agent->run('分析这个代码库并提出重构建议', [
@@ -234,7 +234,7 @@ new Agent([
 ```php
 new Agent([
     'provider'          => 'openai-responses',
-    'base_url'          => 'https://my-resource.openai.azure.com/openai/deployments/gpt-5',
+    'base_url'          => 'https://my-resource.openai.azure.com/openai/deployments/gpt-6.3-astra',
     'api_key'           => $azureKey,
     'azure_api_version' => '2024-12-01-preview',   // 可选覆盖
 ]);
@@ -263,15 +263,15 @@ $agent->run($prompt, ['trace_context' => $tc]);
 ```php
 use SuperAgent\Conversation\HandoffPolicy;
 
-$agent = new Agent(['provider' => 'anthropic', 'api_key' => $key, 'model' => 'claude-opus-4-7']);
+$agent = new Agent(['provider' => 'anthropic', 'api_key' => $key, 'model' => 'claude-opus-5-5']);
 $agent->run('分析这个代码库');
 
 // 下一阶段切到更便宜/更快的模型：
-$agent->switchProvider('kimi', ['api_key' => $kimiKey, 'model' => 'kimi-k3'])
+$agent->switchProvider('kimi', ['api_key' => $kimiKey, 'model' => 'kimi-k3.1-pro'])
       ->run('补单元测试');
 
 // 切完查一下 token 预算 —— 不同 tokenizer 对同一段历史会差 20–30%
-// （Anthropic vs GPT-4 都不一样）：
+// （Anthropic vs GPT 都不一样）：
 $status = $agent->lastHandoffTokenStatus();
 if ($status !== null && ! $status['fits']) {
     // 触发已有的 IncrementalContext 压缩，再继续下一轮调用。
@@ -307,15 +307,15 @@ $wire = (new Transcoder())->encode($messages, WireFamily::Gemini);
 
 ---
 
-## Fable 5.1
+## Fable 5.2
 
-Fable 5.1（`claude-fable-5-1`，2026-09-01 发布）是 Anthropic 目前公开发布的最强模型 —— 面向最艰深的推理与长时程 agentic 任务。走标准 `anthropic` provider（API key **或** Claude Code OAuth），**1M token context**（最大输出 128K），支持**高分辨率视觉**。按量计费 **$10 输入 / $50 输出**（每百万 token，与 Fable 5 持平），**缓存读取降价 75% 至 $0.25/M**。它是 Squad **EXPERT** 档模型，也是 `fable` 别名的落点；零配置 `anthropic` 默认仍为 **Claude Opus 5**。上一代 Fable 5（`claude-fable-5`）继续可用。
+Fable 5.2（`claude-fable-5-2`，2026-11-09 发布）是 Anthropic 目前公开发布的最强模型 —— 面向最艰深的推理与长时程 agentic 任务。走标准 `anthropic` provider（API key **或** Claude Code OAuth），**1M token context**（最大输出 128K），支持**高分辨率视觉**。按量计费 **$8 输入 / $0.20 缓存读取 / $40 输出**（每百万 token；fast mode `speed: fast` 为 $16/$80）。它是 Squad **EXPERT** 档模型，也是 `fable` 别名的落点；零配置 `anthropic` 默认为 **Claude Opus 5.5**。上一代 Fable 5.1（`claude-fable-5-1`，$10/$0.25/$50）与 Fable 5（`claude-fable-5`）继续可用。
 
 ```php
 $agent = new Agent([
     'provider' => 'anthropic',
     'api_key'  => getenv('ANTHROPIC_API_KEY'),
-    'model'    => 'claude-fable-5-1',           // 或 `fable` 别名
+    'model'    => 'claude-fable-5-2',           // 或 `fable` 别名
 ]);
 ```
 
@@ -323,9 +323,9 @@ $agent = new Agent([
 
 - **思考始终开启且自适应**：provider 发送 `thinking: {type: "adaptive"}`，绝不发送 `budget_tokens`（Fable 5 / Opus 4.7 / 4.8 收到会 **400**）。思考深度由 effort 档位控制，而非 token 预算。
 - **不发采样参数、不发 prefill**：`temperature` / `top_p` / `top_k` 与末尾的 assistant prefill 在 Fable 5 上会被丢弃（发了会 400）；改用提示词 + effort 引导。
-- **effort 档位**：`AnthropicProvider` 实现 `SupportsReasoningEffort` → Anthropic GA 的 `output_config.effort`（`low` … `high` … `xhigh` … `max`），Opus 4.5+/Sonnet 4.6 也可用。
-- **不支持强制工具调用（仅 5.1）**：`tool_choice: {type: "any"}` 与 `{type: "tool", name: …}` 在 Fable 5.1 上会 **400**；provider 会自动把强制档降级为 `auto`。确需保证调用时，请用 `auto` + 在提示词中点名工具，或改用结构化输出。`none` / `auto` 原样透传；Fable 5 / Opus / Sonnet 仍支持强制调用。
-- **thinking 块绑定模型（仅 5.1）**：thinking 块与产出它的模型绑定，改写历史轮次会使其失效 —— 请保持会话记录只追加。
+- **effort 档位**：`AnthropicProvider` 实现 `SupportsReasoningEffort` → Anthropic GA 的 `output_config.effort`（`low` … `high` … `xhigh` … `max`），Opus 4.6+/Sonnet 4.6+ 也可用。
+- **不支持强制工具调用（Fable 5.1+、Opus 5.5、Sonnet 5.5）**：`tool_choice: {type: "any"}` 与 `{type: "tool", name: …}` 在这些模型上会 **400**；provider 会自动把强制档降级为 `auto`。确需保证调用时，请用 `auto` + 在提示词中点名工具，或改用结构化输出。`none` / `auto` 原样透传；Fable 5 / Opus 5 / Sonnet 5 / Haiku 仍支持强制调用。
+- **thinking 块绑定（Fable 5.1+）**：thinking 块与产出它的会话绑定，改写历史轮次会使其失效 —— 请保持会话记录只追加（Fable 5.2 上可用 `thinking_block_binding: 'drop_block'` 丢弃不匹配的块，而不是返回 400）。
 
 ```php
 // effort 档位 → output_config.effort
@@ -335,23 +335,25 @@ $agent->run('长时程 agentic 任务', ['reasoning_effort' => 'xhigh']);
 $agent->run('高难推理', ['features' => ['thinking' => true]]);
 ```
 
-> ⚠️ **Covered Model —— 需要 30 天数据保留**：除非获得 Anthropic 明确授权，Fable 5.1 不支持零数据保留（ZDR）—— 组织若配置低于 30 天保留，每个请求都会 `400`，且不提供 Priority Tier。安全分类器还可能返回 `stop_reason: "refusal"` —— 可开启服务端 `fallbacks` 自动绕开。
+> ⚠️ **Covered Model —— 需要 30 天数据保留**：除非获得 Anthropic 明确授权，Fable 5.2（与 5.1 相同）不支持零数据保留（ZDR）—— 组织若配置低于 30 天保留，每个请求都会 `400`，且不提供 Priority Tier。安全分类器还可能返回 `stop_reason: "refusal"` —— 可开启服务端 `fallbacks` 自动绕开。
 
-**Sonnet 5**（`claude-sonnet-5`，2026-06-30 发布）作为新的 `sonnet` 旗舰一同发布 —— Anthropic 最具 agentic 能力的 Sonnet，性能接近 Opus 4.8 但价格更低。同为 Claude 5 代的自适应形态（仅自适应思考、effort 档位、不发采样参数/prefill），1M context（最大输出 128K），**$2 输入 / $10 输出** —— 首发限时价已转为长期价，原定 2026-09-01 涨到 $3/$15 的计划已取消。`sonnet` / `claude-sonnet` / `sonnet-5` 别名现解析到它。
+**Sonnet 5.5**（`claude-sonnet-5-5`，2026-09-28 发布）是当前的 `sonnet` 模型 —— 速度与智能的最佳平衡。同为 Claude 5 代的自适应形态（自适应思考、effort 档位 `low…max` 默认 `high`、不发采样参数/prefill），**$2 输入 / $0.10 缓存读取 / $10 输出**。`thinking: disabled` 会被拒绝 —— 改用 `{type: between_tools}`（effort ≤ `high`）跳过前置思考。`sonnet` / `claude-sonnet` / `sonnet-5-5` 别名解析到它；`claude-sonnet-5` 仍可按 id 使用。
 
-*v1.1.5 起；Fable 5.1 自 v1.1.12 起*
+**Haiku 5.5**（`claude-haiku-5-5`，2026-10-07 发布）是最快的档位，也是 `haiku` 别名的落点：prompt 不超过 100K token 时 **$0.10 输入 / $0.01 缓存读取 / $0.50 输出** 每百万 token（超过 100K 为 $0.50 / $0.05 / $2.50），自适应思考（effort ≤ `high` 时允许 `disabled`），并保留强制工具调用。新 tokenizer 计数比 Haiku 4.5（`claude-haiku-4-5-20251001`，仍在服务）多约 30%。
+
+*v1.1.5 起*
 
 ---
 
-## Opus 5
+## Opus 5.5
 
-**Opus 5**（`claude-opus-5`）是当前 Opus 旗舰，也是**零配置 `anthropic` 默认模型** —— 相对 Opus 4.8 是同价平替升级，仍为 **$5 输入 / $25 输出**（每百万 token），1M context（最大输出 128K），支持 fast mode。`opus` / `claude-opus` / `opus-5` 别名解析到它。
+**Opus 5.5**（`claude-opus-5-5`，2026-09-22 发布）是当前 Opus 旗舰，也是**零配置 `anthropic` 默认模型** —— **$4 输入 / $0.20 缓存读取 / $20 输出**（每百万 token；fast mode `speed: fast` 为 $8/$40），1M context（最大输出 128K）。`opus` / `claude-opus` / `opus-5-5` 别名解析到它；Opus 5（`claude-opus-5`）与 Opus 4.8 / 4.7 / 4.6 仍可按 id 使用。
 
 ```php
 $agent = new Agent([
     'provider' => 'anthropic',
     'api_key'  => getenv('ANTHROPIC_API_KEY'),
-    // 'model' => 'claude-opus-5',   // 可省略 —— 这就是零配置默认值
+    // 'model' => 'claude-opus-5-5',   // 可省略 —— 这就是零配置默认值
 ]);
 
 $agent->run('复杂 agentic 编码任务', ['reasoning_effort' => 'xhigh']);
@@ -359,9 +361,10 @@ $agent->run('复杂 agentic 编码任务', ['reasoning_effort' => 'xhigh']);
 
 它沿用 Claude 5 代的请求形态，SDK 已自动处理：
 
-- **思考默认开启**且自适应 —— 发送 `thinking: {type: "adaptive"}`；显式 `budget_tokens` 会 **400**，因此固定预算会被自动改写为 adaptive。`ThinkingConfig::disabled()` 完全不发 `thinking` 字段，因此永远不会撞上 Opus 5「effort 高于 `high` 时拒绝 `type: "disabled"`」的规则。
+- **思考始终开启**且自适应 —— 发送 `thinking: {type: "adaptive"}`；显式 `budget_tokens` 会 **400**，因此固定预算会被自动改写为 adaptive。`ThinkingConfig::disabled()` 完全不发 `thinking` 字段，因此永远不会撞上「拒绝 `type: "disabled"`」的规则（Opus 5.5 上始终拒绝；Opus 5 上 effort 高于 `high` 时拒绝）。
 - **不发采样参数、不发 prefill** —— `temperature` / `top_p` / `top_k` 与末尾 assistant prefill 会被丢弃（发了会 400）。
-- **完整 effort 档位** —— `output_config.effort` 支持 `low` … `high` … `xhigh` … `max`。编码/agentic 任务建议从 `xhigh` 起步，再向下试：该模型在 `low`/`medium` 上表现同样出色。
+- **完整 effort 档位** —— `output_config.effort` 支持 `low` … `high` … `xhigh` … `max`；Opus 5.5 默认 `medium`（Opus 5 默认 `high`）。高难编码/agentic 任务可调到 `xhigh`。
+- **不支持强制工具调用** —— Opus 5.5 上强制 `tool_choice` 会被降级为 `auto`（Opus 5 仍支持）。
 - **prompt cache 最小前缀降到 512 token**（Opus 4.8 为 1024），更短的前缀现在也能命中缓存。
 
 显式写死的模型 id 不会被改写：配置里固定 `claude-opus-4-8`（或任何其他完整 id）就跑该模型，只有裸别名会跟随最新版本。
@@ -370,34 +373,35 @@ $agent->run('复杂 agentic 编码任务', ['reasoning_effort' => 'xhigh']);
 
 ---
 
-## GPT-6 Astra / GPT-5.6 (Sol / Terra / Luna)
+## GPT-6.3 Astra / GPT-6 家族
 
-GPT-5.6（2026-07-09 GA）取代 GPT-5.5 成为 OpenAI 旗舰线，并弃用 mini/nano 后缀 —— 家族分三档，共享 **1.05M token context**（最大输出 128K）与视觉能力：
+GPT-6.3 Astra（2026-12-11 发布）是 OpenAI 最新旗舰，也是 `openai-responses` 与 Chat Completions `openai` 两个 provider 的默认模型。其下的 GPT-6 各档 —— 以及仍在服务的 GPT-5.6 线 —— 共享 **1.05M token context**（最大输出 128K）与视觉能力：
 
 | 模型 | 定位 | $/M 输入 · 缓存 · 输出 |
 |---|---|---|
-| `gpt-6-astra`（别名 `gpt-6`、`astra`）| 前沿旗舰；异步工具 + 轮内插话 | $10 · $1 · $50 |
-| `gpt-5.6-sol`（别名 `gpt-5.6`、`sol`）| 上一代前沿旗舰，面向复杂专业工作 | $4 · $0.40 · $20 |
-| `gpt-5.6-terra`（别名 `terra`）| 均衡默认档（≈5.5 水平，更便宜）| $2.50 · $0.25 · $15 |
-| `gpt-5.6-luna`（别名 `luna`）| 高吞吐低成本档 | $1 · $0.10 · $6 |
+| `gpt-6.3-astra`（别名 `gpt-6`、`astra`）| 前沿旗舰；文本 + 图像 + 音频输入，异步工具 + 轮内插话 | $8 · $0.40 · $40 |
+| `gpt-6.2-sol`（别名 `sol`）| 当前 Sol 档；工具调用需走 Responses API | $2 · $0.10 · $10 |
+| `gpt-6.1-terra`（别名 `terra`）| 均衡中档 | $1 · $0.05 · $5 |
+| `gpt-6-luna`（别名 `luna`）| 高吞吐低成本档 | $0.10 · $0.01 · $0.50 |
+| `gpt-5.6-sol`（别名 `gpt-5.6`）| 上一代旗舰，仍在服务 | $5 · $0.50 · $30 |
 
-5.6 线上输入超过 272K token 的部分按 2× 输入 / 1.5× 输出计费。`openai-responses` 现默认 `gpt-6-astra`；Chat Completions 的 `openai` provider 保持 `gpt-4o` 默认，但上述 id 都能解析。
+GPT-6 与 5.6 线上输入超过 272K token 时按 2× 输入 / 1.5× 输出计费。`gpt-6.2-astra`、`gpt-6.1-sol`、`gpt-6-sol`、`gpt-6-astra` 以及 `gpt-5.6-terra` / `gpt-5.6-luna` 也可按 id 解析。
 
 ```php
 $agent = new Agent([
     'provider' => 'openai-responses',
-    'model'    => 'gpt-6-astra',
+    'model'    => 'gpt-6.3-astra',
 ]);
 
 $result = $agent->run('先设计再实现这次迁移', [
-    'reasoning_effort'     => 'max',              // 5.6 档位：none|low|medium|high|xhigh|max
+    'reasoning_effort'     => 'max',              // Astra 档位：low|medium|high|xhigh|max（无 `none`）
     'reasoning_mode'       => 'pro',              // Sol Pro —— 同一权重，更多并行算力
     'reasoning_context'    => 'all_turns',        // 跨轮次复用持久化推理
     'prompt_cache_options' => ['mode' => 'explicit'],
 ]);
 ```
 
-- **按代归一化的 effort 档位。** GPT-5.6 弃用了 `minimal`，新增 `none` + `max`（默认 `medium`）；**GPT-6 Astra 又去掉了 `none`**（`low` … `max`）。provider 会把你传的任何值归一化到目标模型的合法集合 —— Astra 上 `none`/`minimal` → `low`，5.6 上 `minimal` → `low`，5.6 之前 `max` → `xhigh` —— 因此跨 provider 的 `reasoning_effort` 调用继续可用，且永远不会发出模型拒收的值。`OpenAIResponsesProvider` 已实现 `SupportsReasoningEffort`。
+- **按代归一化的 effort 档位。** GPT-5.6 弃用了 `minimal`，新增 `none` + `max`（默认 `medium`）；**GPT-6 Astra 与 Sol 又去掉了 `none`**（`low` … `max`）。provider 会把你传的任何值归一化到目标模型的合法集合 —— Astra 上 `none`/`minimal` → `low`，5.6 上 `minimal` → `low`，5.6 之前 `max` → `xhigh` —— 因此跨 provider 的 `reasoning_effort` 调用继续可用，且永远不会发出模型拒收的值。`OpenAIResponsesProvider` 已实现 `SupportsReasoningEffort`。
 - **异步工具（Astra）。** 传 `async_tools: true`（全部工具）或 `async_tools: ['name', …]`，对应工具定义会带上 `async: true`：工具执行期间 Astra 可以继续推理、调用其他工具或先回答请求中无关的部分，结果稍后按原 `call_id` 返回。在 GPT-6 之前的模型上该字段会被静默丢弃（在那里属于校验错误）。
 - **轮内插话（Astra）。** 通过 WebSocket 连接，Responses API 允许在模型工作过程中追加用户指令，并在续写中保留已完成的工作。
 - **`reasoning.mode: pro`** 是 ChatGPT 版 Sol Pro 的 API 形态（仅 Sol）；**`reasoning.context`** 控制推理在轮次间的持久化。两者也都可以原样放进 `options['reasoning']` 透传。
@@ -408,19 +412,19 @@ $result = $agent->run('先设计再实现这次迁移', [
 
 ---
 
-## Grok 4.6
+## Grok 4.7
 
-Grok 4.6（`grok-4.6`，2026-08-12 发布）是 xAI 面向长时 agent、编码与视觉工作的前沿旗舰，也是 `grok` provider 的新默认 —— **500K context**、文本+图像输入、视觉、服务端工具（web/X 搜索、代码执行）与远程 MCP。定价 **$2 输入 / $0.50 缓存 / $6 输出**（每百万 token；prompt 达到 200K 后整个请求按 2× 计费，即 $4/$1/$12）。`grok-4.5`（2026-07-08）作为上一代旗舰继续可用（缓存输入降至 $0.30/M）；`grok-4.3`（1M ctx，$1.25/$2.50，可用 batch）仍是性价比档。
+Grok 4.7（`grok-4.7`，2026-09-21 发布）是 xAI 旗舰，也是 `grok` provider 的默认模型 —— **500K context**、无文本输出上限、文本+图像输入、视觉、服务端工具（web/X 搜索、代码执行）与远程 MCP。定价 **$2 输入 / $0.50 缓存 / $6 输出**（每百万 token；prompt 达到 200K 后整个请求按 2× 计费，即 $4/$1/$12；Batch 八折）。`grok-4.6`（2026-08-12）与 `grok-4.5`（缓存 $0.30/M）作为上一代旗舰继续可用；`grok-4.3`（1M ctx，$1.25/$2.50，可用 batch）仍是性价比档。
 
 ```php
 $agent = new Agent([
     'provider' => 'grok',
     'api_key'  => getenv('XAI_API_KEY'),
-    'model'    => 'grok-4.6',                    // 或 `grok` 别名
+    'model'    => 'grok-4.7',                    // 或 `grok` 别名
 ]);
 ```
 
-- **reasoning-effort 档位。** Grok 4.6 无条件推理（没有关闭开关），接受 `reasoning_effort: low | medium | high | xhigh`（服务端默认 `high`）—— `max` 映射到新的 `xhigh` 最高档。Grok 4.5 保持三档（`max`/`xhigh` 收敛到 `high`）；两者的 `off` 都不发送任何内容。grok-4.3 / grok-4 仍会拒绝该参数，所以 fragment 按 model id 门控。
+- **reasoning-effort 档位。** Grok 4.7 与 4.6 无条件推理（没有关闭开关），接受 `reasoning_effort: low | medium | high | xhigh`（服务端默认 `high`）—— `max` 映射到 `xhigh` 最高档。Grok 4.5 保持三档（`max`/`xhigh` 收敛到 `high`）；它们的 `off` 都不发送任何内容。grok-4.3 仍会拒绝该参数，所以 fragment 按 model id 门控。
 
 ```php
 $agent->run('深度 agentic 编码任务', ['reasoning_effort' => 'medium']);
@@ -438,7 +442,7 @@ new Agent(['provider' => 'grok', 'conversation_id' => 'session:42']);
 
 ## DeepSeek V4.1 / V4
 
-DeepSeek 现提供 `deepseek-flash`（**V4.1 Flash**，2026-09-10 GA —— 新架构家族的首个模型，原生多模态，也是 provider 默认）与 `deepseek-v4-pro`（1.6T 总参 / 49B 激活；2026-08-13 GA，模型版本 `DeepSeek-V4-Pro-0813`；原定 2026-09-14 下线后继续提供服务，计费不变）。两者均为 **1M context / 384K 最大输出**，单模型 **thinking / non-thinking 切换**，外加 `low | high | max` 三档 reasoning-effort。V4 Flash 与 V4 Flash Vision Exp 已退役 —— `deepseek-v4-flash` 暂时路由到 V4.1 Flash 以兼容旧配置，新代码请改用 `deepseek-flash`。计价为峰谷模式（峰时 01-04 + 06-10 UTC 周一至周五按谷时基准 2× 计费；谷时基准 Pro $0.66/$1.98、Flash $0.15/$0.60 每百万 token）。同一后端同时暴露 OpenAI-wire 和 Anthropic-wire 两种接口，SDK 两条路径都支持：
+DeepSeek 现提供 `deepseek-flash`（**V4.1 Flash**，2026-09-10 GA —— 新架构家族的首个模型，原生多模态，也是 provider 默认）与 `deepseek-v4-pro`（1.6T 总参 / 49B 激活；2026-08-13 GA，模型版本 `DeepSeek-V4-Pro-0813`）。catalog 中只有这两个 DeepSeek id。两者均为 **1M context / 384K 最大输出**，单模型 **thinking / non-thinking 切换**，外加 `low | high | max` 三档 reasoning-effort。计价为峰谷模式（峰时 01-04 + 06-10 UTC 周一至周五按谷时基准 2× 计费；谷时基准 Pro $0.66 输入 / $0.022 缓存命中 / $1.98 输出、Flash $0.15 / $0.003 / $0.60 每百万 token）。同一后端同时暴露 OpenAI-wire 和 Anthropic-wire 两种接口，SDK 两条路径都支持：
 
 ```php
 // OpenAI-wire：原生 DeepSeekProvider
@@ -470,8 +474,6 @@ foreach ($result->message()->content as $block) {
     }
 }
 ```
-
-**退役提醒**。`deepseek-chat` 和 `deepseek-reasoner` **2026-07-24 退役**。catalog 给两者打上了 `deprecated_until` 和 `replaced_by` 字段；`ModelResolver` 会按进程发一次警告，建议切到 `deepseek-flash` / `deepseek-v4-pro`。设置 `SUPERAGENT_SUPPRESS_DEPRECATION=1` 可以静音。
 
 **Cache 感知计费**。OpenAI-compat 后端报告的 `prompt_tokens` 是 gross（缓存命中 + 未命中之和）。解析器现在会先从 `prompt_tokens` 里减掉缓存命中部分再写入 `Usage::inputTokens`，让缓存折扣正确生效 —— `CostCalculator` 给读命中按 input 价的 10% 计费，而不是事实上的 110%。所有支持缓存的 OpenAI-compat 后端都受益（DeepSeek、Kimi、OpenAI 自己）。
 
@@ -581,7 +583,7 @@ $compactor = new CacheAwareCompressor(
 
 ## Meta Model API — Muse Spark
 
-Muse Spark 是 Meta Superintelligence Labs 的 agentic 编码模型家族，通过 **Meta Model API**（`https://api.meta.ai`）提供。`muse-spark-1.3`（2026-09-02）是 `meta` provider 的默认模型：**1M token context**，支持文本 + 图像 + 视频 + 音频 + PDF 输入、参数流式的并行工具调用、结构化输出，以及服务端搜索接地。计价 **$1.25 输入 / $0.15 缓存 / $4.25 输出** 每百万 token。
+Muse Spark 是 Meta Superintelligence Labs 的 agentic 编码模型家族，通过 **Meta Model API**（`https://api.meta.ai`）提供。`muse-spark-1.3`（2026-09-02）是 `meta` provider 的默认模型：**1M token context**，支持文本 + 图像 + 视频 + 音频 + PDF 输入、参数流式的并行工具调用、结构化输出，以及服务端搜索接地。计价 **$1.25 输入 / $0.15 缓存 / $4.25 输出** 每百万 token。同一 provider 还提供 **Muse Wonder 1.0**（`muse-wonder-1.0`，预览版前沿模型 —— $4 / $0.20 / $20，原生 computer use）与 **Muse Ember 1.1**（`muse-ember-1.1`，低成本档 —— $0.07 / $0.002 / $0.35）；两者默认 effort 均为 `max`。
 
 ```php
 $agent = new Agent([
@@ -625,7 +627,7 @@ $agent = new Agent([
 
 它的请求形态与标准 OpenAI 有五处不同，SDK 已全部处理：
 
-- **推理无法关闭。** `reasoning_effort` 取值为 `minimal | low | medium | high | xhigh`（1.3 另有 `max`），发 **`none` 会 400**。因此跨 provider 的档位在这里**下探到 `minimal`** 而不是发送关闭档；在没有顶档的 1.1 / 1.2 上，`max` 会降级为 `xhigh`。
+- **推理无法关闭。** `reasoning_effort` 取值为 `minimal | low | medium | high | xhigh`（Spark 1.3、Wonder 与 Ember 另有 `max`），发 **`none` 会 400**。因此跨 provider 的档位在这里**下探到 `minimal`** 而不是发送关闭档；在没有顶档的 1.1 / 1.2 上，`max` 会降级为 `xhigh`。
 - **用 `max_completion_tokens`，不是 `max_tokens`。** 推理通道与输出共享预算，`max_tokens` 不在 Meta 支持的字段里。
 - **`developer` 优先级高于 `system`。** `system` 仅为兼容 OpenAI 而保留，`developer` 才是文档规定的最高优先级指令通道 —— 提升上来的 system prompt 会自动改角色。
 - **不支持的 OpenAI 参数会被剔除**：`stop`、`logprobs`、`logit_bias`、`prediction`、`modalities`、`audio`、`web_search_options` 以及 `n` > 1 都会 400。剔除发生在 `extra_body` 合并**之后**，因此从别的 provider 搬过来的 payload 会被清洗而不是被拒。
@@ -640,8 +642,6 @@ $agent->run('上个版本发布了什么？', [
 ]);
 ```
 
-> ⚠️ **Contributor 档会拿你的数据训练。** `muse-spark-1.3-contributor` 是同一个模型，价格 **$0.10 / $0.002 / $0.20** 每百万 token（约便宜 12 倍），代价是 Meta 会用你的 prompt 和回复训练后续模型（且速率限制降为 100 RPM，而非 3000）。catalog 收录了它，但**刻意不设别名**：除非你显式写出这个 id，否则不会有流量走到那里。
-
 ### 跨轮推理（`meta-responses`）
 
 在 Chat Completions 上，Muse Spark 的思维链在每轮结束时被丢弃 —— 下一次请求从零开始。Responses 路由会把它带过去，有两种互斥方式：
@@ -653,7 +653,7 @@ Meta 不接受同时带这两者的请求，因此一旦要求加密回放，就
 
 该路由还会剔除共享 Responses 基类可能发出的 OpenAI 专有字段 —— `reasoning.mode`、`reasoning.context`、`text.verbosity`、`service_tier`、`prompt_cache_options`、`response_format`（结构化输出走 `text.format`）—— 并且对 `background: true` 直接报错而不是悄悄忽略：它不能与流式并用，且其所需的查询/取消端点本版未接。
 
-> `max` 档（"extended reasoning"）**仅限标准档的 `muse-spark-1.3`** —— 1.1、1.2 以及所有 `-contributor` id 收到它都会 400，因此档位会为它们降级到 `xhigh`。
+> `max` 档（"extended reasoning"）仅 `muse-spark-1.3`、Muse Wonder 与 Muse Ember 支持 —— Spark 1.1、1.2 收到它都会 400，因此档位会为它们降级到 `xhigh`。
 
 ### 后台任务（`meta-responses`）
 
@@ -695,20 +695,20 @@ Muse Spark 也可通过 OpenRouter（`meta/muse-spark-1.3`）和 Cursor 访问�
 
 ---
 
-## MiniMax M3
+## MiniMax M4
 
-MiniMax M3（2026-06-01 发布，`minimax` 默认模型）是 **MSA 架构**旗舰：**1M token context**（最大输出 512K）、**原生多模态**（图像*和*视频从 step 0 起就一起训练），以及单模型**交错式思考（interleaved thinking）开关**。标准按量计费 **$0.60 输入 / $2.40 输出**（每百万 token；当前 7 天上线促销期减半至 $0.30/$1.20，图像/视频输入按 $1.00/M 计费）—— 思考与非思考模式同价。`MiniMax-M2.7` 仍可通过 id 或 `m2` 别名使用。
+MiniMax M4（`MiniMax-M4`，2026-12-03 发布，`minimax` 默认模型）是原生多模态旗舰：**1M token context**（默认输出 128K / 最大 256K）、图像*和*视频输入，以及**常开思考**与 `low…max` effort 档位（默认 `max`）。计价 **$0.80 输入 / $0.05 缓存读取 / $3.10 输出** 每百万 token；`MiniMax-M4-Highspeed` 是同一模型、快 2–3 倍，价格 $1.60 / $0.10 / $6.20。`MiniMax-M3`（`m3` 别名，$0.30 / $0.06 / $1.20）与 `MiniMax-M3.1-Flash`（$0.15 / $0.015 / $0.60）仍可通过 id 使用。
 
 ```php
 $agent = new Agent([
     'provider' => 'minimax',
     'api_key'  => getenv('MINIMAX_API_KEY'),
-    'model'    => 'MiniMax-M3',                 // 或用 `minimax` 别名
+    'model'    => 'MiniMax-M4',                 // 或用 `minimax` 别名
     'region'   => 'intl',                       // intl | cn
 ]);
 ```
 
-**交错式思考**。单模型 on/off/adaptive 三态开关，走的是 GLM 和 DeepSeek V4 同款的 `thinking: {type: ...}` 字段。三种驱动方式：
+**交错式思考**。单模型 on/off/adaptive 三态开关，走的是 GLM 和 DeepSeek V4 同款的 `thinking: {type: ...}` 字段（M4 上思考常开 —— 关闭或 effort `none` 会返回 400）。三种驱动方式：
 
 ```php
 // 1. 直接开关 —— 'enabled' | 'disabled' | 'adaptive'（或 true）
@@ -731,19 +731,21 @@ $agent->run('需要推理的复杂提示', ['features' => ['thinking' => ['budge
 
 ---
 
-## GLM-5.3 / 5.3-Flash
+## GLM-5.4 / 5.3-Flash
 
-GLM-5.2（`glm` 别名落点；v1.1.12 之前为 provider 默认）是 Z.ai 面向编码的 agentic 旗舰：**1M token context**（最大输出 128K）、**纯文本**输入输出，并且 —— 5.2 系列新增 —— 在二元 thinking 开关之上多了一个 **reasoning-effort 档位**。官方按量计费 **$1.40 输入 / $4.40 输出**（每百万 token），**缓存命中输入 $0.26**（缓存存储目前限时免费）。`glm-5.1`（200K context，同价）一同发布，此前的每一个 `glm-5` / `glm-4.x` id 仍可继续使用。
+**GLM-5.4**（`glm-5.4`，`glm` 别名落点）是 Z.ai 当前旗舰，也是 **provider 默认**：**1M token context**（最大输出 128K），支持文本 + 图像 + 视频 + 文件输入，**thinking 强制开启**（`thinking.type` 必须保持 `enabled`），并带 reasoning-effort 档位 —— Z.ai 建议使用 `reasoning_effort: max` 并配 `clear_thinking: false`。计价 **$1.40 输入 / $0.26 缓存 / $4.40 输出** 每百万 token。
 
-**GLM-5.3**（2026-08-14 发布，"Built to Code. Ready for Cyber Defense"）是基于 5.2 底座的编码 + 网络防御 post-train，id 为 `glm-5.3`（别名 `glm5.3`；1M 上下文路由 `glm-5.3[1m]`）。effort 档位扩展为真正的 **`low | high | max`**（服务端默认 `max`），并且 **thinking 强制开启** —— `thinking.type` 无法关闭，`reasoning_effort: off` 会降级到 `low` 档（与 Z.ai 自家 Coding Plan 适配器一致）。独立 API 现已 GA，按 token 计价与 5.2 一致（**$1.40 输入 / $0.26 缓存 / $4.40 输出** 每百万 token），因此自 v1.1.12 起 **`glm-5.3` 成为 provider 默认**。开放权重已在发布后放出。
+GLM-5.2（`glm-5.2`）是 Z.ai 面向编码的 agentic 旗舰：**1M token context**（最大输出 128K）、**纯文本**输入输出，并且 —— 5.2 系列新增 —— 在二元 thinking 开关之上多了一个 **reasoning-effort 档位**。官方按量计费 **$1.40 输入 / $4.40 输出**（每百万 token），**缓存命中输入 $0.26**（缓存存储目前限时免费）。`glm-5.1`（200K context，同价）一同发布，此前的每一个 `glm-5` / `glm-4.x` id 仍可继续使用。
 
-**GLM-5.3-Flash**（`glm-5.3-flash`，2026-08-26 发布）是 GLM-5 家族首个*原生多模态*模型 —— 320B MoE / 18B 激活，支持图像**与视频**输入，1M context，MIT 开放权重，计价 **$0.15 输入 / $0.03 缓存 / $0.50 输出** 每百万 token（50% 首发促销已于 2026-09-09 结束）。它是独立模型而非 5.3 post-train，因此保留常规档位 —— `reasoning_effort: off` 会真正关闭 thinking。
+**GLM-5.3**（2026-08-14 发布，"Built to Code. Ready for Cyber Defense"）是基于 5.2 底座的编码 + 网络防御 post-train，id 为 `glm-5.3`（别名 `glm5.3`；1M 上下文路由 `glm-5.3[1m]`）。effort 档位扩展为真正的 **`low | high | max`**（服务端默认 `max`），并且 **thinking 强制开启** —— `thinking.type` 无法关闭，`reasoning_effort: off` 会降级到 `low` 档（与 Z.ai 自家 Coding Plan 适配器一致）。独立 API 已 GA，按 token 计价与 5.2 一致（**$1.40 输入 / $0.26 缓存 / $4.40 输出** 每百万 token）。开放权重已在发布后放出。
+
+**GLM-5.3-Flash**（`glm-5.3-flash`，2026-08-26 发布）是 GLM-5 家族首个*原生多模态*模型 —— 320B MoE / 18B 激活，支持图像**与视频**输入，1M context，MIT 开放权重，计价 **$0.15 输入 / $0.03 缓存 / $0.50 输出** 每百万 token（50% 首发促销已于 2026-09-09 结束）。它是独立模型而非 5.3 post-train，因此保留常规档位 —— `reasoning_effort: off` 会真正关闭 thinking。`glm-5.3-flashx`（约 200 tok/s，thinking 常开）计价 $0.37 / $0.075 / $1.25。
 
 ```php
 $agent = new Agent([
     'provider' => 'glm',
     'api_key'  => getenv('GLM_API_KEY'),
-    'model'    => 'glm-5.3',                    // 默认；或用 `glm` 别名
+    'model'    => 'glm-5.4',                    // 默认；或用 `glm` 别名
     'region'   => 'intl',                       // intl | cn
 ]);
 ```
@@ -755,6 +757,8 @@ $agent = new Agent([
 $agent->run('hard reasoning prompt', ['thinking' => true]);
 
 // 2. Reasoning-effort dial — off → disabled, low…high → high, max → max
+//    (on glm-5.4 / glm-5.3: off/low → low, medium/high → high, max → max —
+//    thinking cannot be disabled there)
 $agent->run('hard reasoning prompt', ['reasoning_effort' => 'max']);
 
 // 3. Cross-provider features API
@@ -1254,7 +1258,7 @@ superagent resume load  --from claude --session 8e2c-... \
 
 ```php
 $result = $agent->run('...', [
-    'model'             => 'claude-sonnet-4-5-20250929',  // 单次调用覆盖
+    'model'             => 'claude-sonnet-5-5',           // 单次调用覆盖
     'max_tokens'        => 8192,
     'temperature'       => 0.3,
     'response_format'   => ['type' => 'json_schema', 'json_schema' => [...]],
@@ -1342,7 +1346,7 @@ superagent auto "<task>" --squad --max-cost 5.00 --verbose
     'max_cost_usd'   => 5.00,
     'checkpoint_dir' => '/var/lib/superagent/squad',
     'tier_map' => [                  // 覆盖任意档，未指定的回退到默认
-        'expert' => ['provider' => 'openai', 'model' => 'gpt-5-pro'],
+        'expert' => ['provider' => 'openai', 'model' => 'gpt-6.3-astra'],
     ],
 ],
 ```
@@ -1356,8 +1360,8 @@ superagent auto "<task>" --squad --max-cost 5.00 --verbose
 name: code-review-loop
 description: 写手 + 审查者，反馈注入闭环
 tier_map:
-  hard:   {provider: anthropic, model: claude-opus-4-7}
-  expert: {provider: openai,    model: gpt-5.1-codex}
+  hard:   {provider: anthropic, model: claude-opus-5-5}
+  expert: {provider: openai,    model: gpt-6.3-astra}
 steps:
   - name: write
     difficulty: hard
@@ -1437,14 +1441,14 @@ $result = $router->dispatch('squad', $task, $ctx);
 
 两者都是类级静态槽。SDK 任何路径在用 fallback 之前都会先查这两个槽。SDK 自己永远不调用 `set()` —— 槽位保留给 host。
 
-### Gemini 3.5 + thinking / grounding *(v1.0.5)*
+### Gemini thinking / grounding *(v1.0.5)*
 
-`gemini-3.5-pro` / `gemini-3.5-flash` / `gemini-3.5-flash-lite` 是一等公民 catalog 条目（别名 `gemini` → 3.5 Pro）。来自 gemini-cli 的 3.x 预览 SKU（`gemini-3-pro-preview`、`gemini-3.1-pro-preview`、`gemini-3-flash-preview`、`gemini-3.1-flash-lite-preview`）也已发布。Provider 默认模型从 `gemini-2.0-flash` → `gemini-3.5-flash`。
+`gemini-4-hydrogen`（provider 默认，也是 `gemini` 别名落点）、`gemini-4-neon`、`gemini-4-carbon`、`gemini-3.8-flash`、`gemini-3.6-flash` 与 `gemini-3.5-flash-lite` 是一等公民 catalog 条目，另有仍在服务的 `gemini-3.1-pro-preview`、`gemini-3.1-flash-lite` 与 `gemini-3-flash-preview`。
 
 ```php
 $agent = new Agent([
     'provider' => 'gemini',
-    'model'    => 'gemini-3.5-pro',
+    'model'    => 'gemini-4-hydrogen',
     'options'  => [
         'thinking'      => \SuperAgent\Thinking\ThinkingConfig::adaptive(),   // → thinkingLevel: HIGH
         'grounding'     => true,                                              // → tools[].googleSearch
@@ -1460,7 +1464,7 @@ $agent = new Agent([
 `Guardrails\LoopDetector` 已经能抓住 hash 级别的重复（5 次相同工具调用、10 字符的"念经"、15 次调用窗口里 8 次 file-read 等）。新的 `Guardrails\LlmLoopChecker` 在第 30 轮之后用 Flash 模型补充一道**语义**循环检查 —— 抓住 hash 漏掉的"模型把同一个计划换十种说法但不动手"模式。Prompt 是 gemini-cli `LOOP_DETECTION_SYSTEM_PROMPT` 原样移植；检查间隔随信心动态调整（5–15 轮）。
 
 ```php
-$flash = new GeminiProvider(['model' => 'gemini-3.5-flash', 'api_key' => env('GEMINI_API_KEY')]);
+$flash = new GeminiProvider(['model' => 'gemini-3.8-flash', 'api_key' => env('GEMINI_API_KEY')]);
 $checker = new LlmLoopChecker($flash);
 foreach ($turns as $i => $turn) {
     if ($v = $checker->turnStarted($i, $conversationHistory, $originalPrompt)) {
@@ -1747,7 +1751,7 @@ $agent->run('...', [
 
 **其他 provider 原生工具族：**
 - Kimi —— `KimiFileExtractTool` / `KimiBatchTool` / `KimiSwarmTool` / `KimiMediaUploadTool`
-- Qwen —— `QwenLongFileTool` + `dashscope_cache_control` feature
+- Qwen —— `dashscope_cache_control` feature
 - GLM —— `glm_web_search` / `glm_web_reader` / `glm_ocr` / `glm_asr`
 - MiniMax —— `minimax_tts` / `minimax_music` / `minimax_video` / `minimax_image`
 
@@ -1766,7 +1770,7 @@ system_prompt: |
   你审查 PR，关注正确性和隐藏状态。
 allowed_tools: [read, grep, glob]
 disallowed_tools: [write, edit, bash]
-model: claude-sonnet-4-5-20250929
+model: claude-sonnet-5-5
 ```
 
 ```markdown
@@ -1774,7 +1778,7 @@ model: claude-sonnet-4-5-20250929
 ---
 name: analyst
 extend: reviewer
-model: gpt-5
+model: gpt-6.3-astra
 ---
 你的任务是浮现架构风险。发现用 Markdown 格式输出。
 ```
@@ -2095,7 +2099,7 @@ return [
     'providers' => [
         'anthropic'         => ['api_key' => env('ANTHROPIC_API_KEY')],
         'openai'            => ['api_key' => env('OPENAI_API_KEY')],
-        'openai-responses'  => ['api_key' => env('OPENAI_API_KEY'), 'model' => 'gpt-5'],
+        'openai-responses'  => ['api_key' => env('OPENAI_API_KEY'), 'model' => 'gpt-6.3-astra'],
         // ...
     ],
     'agent' => [

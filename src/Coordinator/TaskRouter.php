@@ -148,7 +148,7 @@ class TaskRouter
         $tier = max(self::TIER_POWER, min(self::TIER_SPEED, $tier));
         return $this->tierModels[$tier] ?? $this->tierModels[self::TIER_BALANCE] ?? [
             'provider' => 'anthropic',
-            'model' => 'claude-sonnet-4',
+            'model' => 'claude-sonnet-5-5',
         ];
     }
 
@@ -172,9 +172,9 @@ class TaskRouter
     public static function defaultTierModels(): array
     {
         return [
-            self::TIER_POWER => ['provider' => 'anthropic', 'model' => 'claude-opus-4'],
-            self::TIER_BALANCE => ['provider' => 'anthropic', 'model' => 'claude-sonnet-4'],
-            self::TIER_SPEED => ['provider' => 'anthropic', 'model' => 'claude-haiku-4'],
+            self::TIER_POWER => ['provider' => 'anthropic', 'model' => 'claude-opus-5-5'],
+            self::TIER_BALANCE => ['provider' => 'anthropic', 'model' => 'claude-sonnet-5-5'],
+            self::TIER_SPEED => ['provider' => 'anthropic', 'model' => 'claude-haiku-5-5'],
         ];
     }
 

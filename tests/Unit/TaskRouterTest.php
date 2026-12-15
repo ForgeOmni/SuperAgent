@@ -28,7 +28,7 @@ class TaskRouterTest extends TestCase
 
         $this->assertSame(TaskRouter::TIER_BALANCE, $result->tier);
         $this->assertSame('anthropic', $result->provider);
-        $this->assertSame('claude-sonnet-4', $result->model);
+        $this->assertSame('claude-sonnet-5-5', $result->model);
         $this->assertSame(TaskProfile::TYPE_CODE_GENERATION, $result->taskType);
         $this->assertSame(TaskProfile::COMPLEXITY_MODERATE, $result->complexity);
     }
@@ -44,7 +44,7 @@ class TaskRouterTest extends TestCase
 
         $this->assertSame(TaskRouter::TIER_SPEED, $result->tier);
         $this->assertSame('anthropic', $result->provider);
-        $this->assertSame('claude-haiku-4', $result->model);
+        $this->assertSame('claude-haiku-5-5', $result->model);
     }
 
     public function testRouteSynthesisToTier1(): void
@@ -58,7 +58,7 @@ class TaskRouterTest extends TestCase
 
         $this->assertSame(TaskRouter::TIER_POWER, $result->tier);
         $this->assertSame('anthropic', $result->provider);
-        $this->assertSame('claude-opus-4', $result->model);
+        $this->assertSame('claude-opus-5-5', $result->model);
     }
 
     public function testRouteCoordinationToTier1(): void
@@ -71,7 +71,7 @@ class TaskRouterTest extends TestCase
         );
 
         $this->assertSame(TaskRouter::TIER_POWER, $result->tier);
-        $this->assertSame('claude-opus-4', $result->model);
+        $this->assertSame('claude-opus-5-5', $result->model);
     }
 
     // ─── Complexity overrides ──────────────────────────────────
@@ -86,7 +86,7 @@ class TaskRouterTest extends TestCase
         );
 
         $this->assertSame(TaskRouter::TIER_POWER, $result->tier);
-        $this->assertSame('claude-opus-4', $result->model);
+        $this->assertSame('claude-opus-5-5', $result->model);
         $this->assertStringContainsString('promoted', $result->reason);
     }
 
@@ -101,7 +101,7 @@ class TaskRouterTest extends TestCase
             TaskProfile::COMPLEXITY_COMPLEX,
         );
         $this->assertSame(TaskRouter::TIER_BALANCE, $resultComplex->tier);
-        $this->assertSame('claude-sonnet-4', $resultComplex->model);
+        $this->assertSame('claude-sonnet-5-5', $resultComplex->model);
 
         // very_complex testing → also Tier 2
         $resultVeryComplex = $router->route(
@@ -122,7 +122,7 @@ class TaskRouterTest extends TestCase
         );
 
         $this->assertSame(TaskRouter::TIER_SPEED, $result->tier);
-        $this->assertSame('claude-haiku-4', $result->model);
+        $this->assertSame('claude-haiku-5-5', $result->model);
         $this->assertStringContainsString('demoted', $result->reason);
     }
 
@@ -164,7 +164,7 @@ class TaskRouterTest extends TestCase
     {
         $result = new TaskRouteResult(
             provider: 'anthropic',
-            model: 'claude-sonnet-4',
+            model: 'claude-sonnet-5-5',
             tier: TaskRouter::TIER_BALANCE,
             taskType: TaskProfile::TYPE_CODE_GENERATION,
             complexity: TaskProfile::COMPLEXITY_MODERATE,
@@ -175,7 +175,7 @@ class TaskRouterTest extends TestCase
         $array = $result->toArray();
 
         $this->assertSame('anthropic', $array['provider']);
-        $this->assertSame('claude-sonnet-4', $array['model']);
+        $this->assertSame('claude-sonnet-5-5', $array['model']);
         $this->assertSame(2, $array['tier']);
         $this->assertSame('code_generation', $array['task_type']);
         $this->assertSame('moderate', $array['complexity']);
@@ -243,15 +243,15 @@ class TaskRouterTest extends TestCase
 
         // Tier 0 should clamp to Tier 1 (Power)
         $below = $router->selectModel(0);
-        $this->assertSame('claude-opus-4', $below['model']);
+        $this->assertSame('claude-opus-5-5', $below['model']);
 
         // Tier 4 should clamp to Tier 3 (Speed)
         $above = $router->selectModel(4);
-        $this->assertSame('claude-haiku-4', $above['model']);
+        $this->assertSame('claude-haiku-5-5', $above['model']);
 
         // Tier -1 should also clamp to Tier 1
         $negative = $router->selectModel(-1);
-        $this->assertSame('claude-opus-4', $negative['model']);
+        $this->assertSame('claude-opus-5-5', $negative['model']);
     }
 
     // ─── Default tier models ───────────────────────────────────
@@ -263,13 +263,13 @@ class TaskRouterTest extends TestCase
         $this->assertCount(3, $defaults);
 
         $this->assertSame('anthropic', $defaults[TaskRouter::TIER_POWER]['provider']);
-        $this->assertSame('claude-opus-4', $defaults[TaskRouter::TIER_POWER]['model']);
+        $this->assertSame('claude-opus-5-5', $defaults[TaskRouter::TIER_POWER]['model']);
 
         $this->assertSame('anthropic', $defaults[TaskRouter::TIER_BALANCE]['provider']);
-        $this->assertSame('claude-sonnet-4', $defaults[TaskRouter::TIER_BALANCE]['model']);
+        $this->assertSame('claude-sonnet-5-5', $defaults[TaskRouter::TIER_BALANCE]['model']);
 
         $this->assertSame('anthropic', $defaults[TaskRouter::TIER_SPEED]['provider']);
-        $this->assertSame('claude-haiku-4', $defaults[TaskRouter::TIER_SPEED]['model']);
+        $this->assertSame('claude-haiku-5-5', $defaults[TaskRouter::TIER_SPEED]['model']);
     }
 
     // ─── Default task tier map ─────────────────────────────────

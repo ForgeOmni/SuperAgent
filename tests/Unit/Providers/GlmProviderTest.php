@@ -42,12 +42,10 @@ class GlmProviderTest extends TestCase
         $this->assertSame('glm', $p->name());
     }
 
-    public function test_default_model_is_glm_5_3(): void
+    public function test_default_model_is_glm_5_4(): void
     {
-        // glm-5.3's standalone API is GA with published per-token pricing
-        // ($1.40/$0.26/$4.40 — the 5.2 rate), so it is now the default.
         $p = new GlmProvider(['api_key' => 'k']);
-        $this->assertSame('glm-5.3', $p->getModel());
+        $this->assertSame('glm-5.4', $p->getModel());
     }
 
     public function test_thinking_option_injects_body_field(): void
@@ -60,7 +58,7 @@ class GlmProviderTest extends TestCase
 
     public function test_thinking_accepts_explicit_shape(): void
     {
-        $p = new GlmProvider(['api_key' => 'k']);
+        $p = new GlmProvider(['api_key' => 'k', 'model' => 'glm-5.2']);
         $body = $this->buildBody($p, [new UserMessage('hi')], [], null, [
             'thinking' => ['type' => 'enabled', 'budget_tokens' => 4000],
         ]);
@@ -79,7 +77,7 @@ class GlmProviderTest extends TestCase
 
     public function test_reasoning_effort_option_merges_into_body(): void
     {
-        // Pinned to 5.2: the default (5.3) makes thinking mandatory, which
+        // Pinned to 5.2: the default (5.4) makes thinking mandatory, which
         // is covered by test_glm_5_3_reasoning_effort_dial().
         $p = new GlmProvider(['api_key' => 'k', 'model' => 'glm-5.2']);
         $body = $this->buildBody($p, [new UserMessage('hi')], [], null, ['reasoning_effort' => 'max']);
@@ -155,6 +153,74 @@ class GlmProviderTest extends TestCase
             );
             $this->assertSame([], $p->reasoningEffortFragment('bogus'));
         }
+    }
+
+    public function test_glm_5_4_defaults_follow_the_guide(): void
+    {
+        // Thinking is always on (no `thinking` field needed); the guide
+        // recommends clear_thinking=false + reasoning_effort=max.
+        $p = new GlmProvider(['api_key' => 'k']);
+        $body = $this->buildBody($p, [new UserMessage('hi')], [], null, []);
+        $this->assertSame(false, $body['clear_thinking']);
+        $this->assertSame('max', $body['reasoning_effort']);
+        $this->assertArrayNotHasKey('thinking', $body);
+
+        $overridden = $this->buildBody($p, [new UserMessage('hi')], [], null, [
+            'clear_thinking' => true,
+            'reasoning_effort' => 'low',
+        ]);
+        $this->assertTrue($overridden['clear_thinking']);
+        $this->assertSame('low', $overridden['reasoning_effort']);
+    }
+
+    public function test_glm_5_4_never_sends_thinking_disabled(): void
+    {
+        $p = new GlmProvider(['api_key' => 'k']);
+        $this->assertSame(
+            ['reasoning_effort' => 'low', 'thinking' => ['type' => 'enabled']],
+            $p->reasoningEffortFragment('off'),
+        );
+        $body = $this->buildBody($p, [new UserMessage('hi')], [], null, ['thinking' => 'disabled']);
+        $this->assertSame(['type' => 'enabled'], $body['thinking']);
+    }
+
+    public function test_glm_5_3_flashx_is_always_on_per_catalog(): void
+    {
+        $p = new GlmProvider(['api_key' => 'k', 'model' => 'glm-5.3-flashx']);
+        $this->assertTrue($p->thinkingAlwaysOn('glm-5.3-flashx'));
+        $this->assertSame('low', $p->reasoningEffortFragment('off')['reasoning_effort']);
+    }
+
+    public function test_older_models_get_no_preserved_thinking_defaults(): void
+    {
+        $p = new GlmProvider(['api_key' => 'k', 'model' => 'glm-5.2']);
+        $body = $this->buildBody($p, [new UserMessage('hi')], [], null, []);
+        $this->assertArrayNotHasKey('clear_thinking', $body);
+        $this->assertArrayNotHasKey('reasoning_effort', $body);
+    }
+
+    public function test_tool_stream_passes_through(): void
+    {
+        $p = new GlmProvider(['api_key' => 'k']);
+        $body = $this->buildBody($p, [new UserMessage('hi')], [], null, ['tool_stream' => true]);
+        $this->assertTrue($body['tool_stream']);
+        $plain = $this->buildBody($p, [new UserMessage('hi')], [], null, []);
+        $this->assertArrayNotHasKey('tool_stream', $plain);
+    }
+
+    public function test_glm_5_4_replays_reasoning_content(): void
+    {
+        $p = new GlmProvider(['api_key' => 'k']);
+        $assistant = new \SuperAgent\Messages\AssistantMessage();
+        $assistant->content = [
+            \SuperAgent\Messages\ContentBlock::thinking('plan first'),
+            \SuperAgent\Messages\ContentBlock::text('done'),
+        ];
+        $wire = $p->formatMessages([new UserMessage('hi'), $assistant]);
+        $this->assertSame('plan first', $wire[1]['reasoning_content']);
+
+        $old = new GlmProvider(['api_key' => 'k', 'model' => 'glm-5.2']);
+        $this->assertArrayNotHasKey('reasoning_content', $old->formatMessages([new UserMessage('hi'), $assistant])[1]);
     }
 
     public function test_base_path_is_api_paas_v4(): void

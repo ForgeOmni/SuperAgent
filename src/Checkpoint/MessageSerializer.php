@@ -164,7 +164,12 @@ class MessageSerializer
                 $data['content'] ?? '',
                 $data['is_error'] ?? false,
             ),
-            'thinking' => ContentBlock::thinking($data['thinking'] ?? ''),
+            // Anthropic rejects replayed thinking without its signature, and a
+            // Gemini thought carries its own in meta.
+            'thinking' => $meta !== null
+                ? ContentBlock::thinking($data['thinking'] ?? '', $data['signature'] ?? null)->withMeta($meta)
+                : ContentBlock::thinking($data['thinking'] ?? '', $data['signature'] ?? null),
+            'redacted_thinking' => ContentBlock::redactedThinking($data['data'] ?? ''),
             default => ContentBlock::text($data['text'] ?? ''),
         };
     }

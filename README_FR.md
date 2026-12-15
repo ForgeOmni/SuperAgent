@@ -3,7 +3,7 @@
 [![Version PHP](https://img.shields.io/badge/php-%3E%3D8.1-blue)](https://www.php.net/)
 [![Version Laravel](https://img.shields.io/badge/laravel-%3E%3D10.0-orange)](https://laravel.com)
 [![Licence](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.2.1-purple)](https://github.com/forgeomni/superagent)
+[![Version](https://img.shields.io/badge/version-1.2.5-purple)](https://github.com/forgeomni/superagent)
 
 > **🌍 Langue**: [English](README.md) | [中文](README_CN.md) | [Français](README_FR.md)
 > **📖 Documentation**: [Installation FR](INSTALL_FR.md) · [Installation EN](INSTALL.md) · [安装](INSTALL_CN.md) · [Utilisation avancée](docs/ADVANCED_USAGE_FR.md) · [Docs API](docs/)
@@ -17,7 +17,7 @@ superagent "corrige le bug de connexion dans src/Auth/"
 ```php
 $agent = new SuperAgent\Agent([
     'provider' => 'openai-responses',
-    'model'    => 'gpt-5',
+    'model'    => 'gpt-6.3-astra',
 ]);
 
 $result = $agent->run('Résume docs/ADVANCED_USAGE.md en un paragraphe');
@@ -32,14 +32,14 @@ echo $result->text();
 - [Providers et authentification](#providers-et-authentification)
 - [API OpenAI Responses](#api-openai-responses)
 - [Bascule inter-providers](#bascule-inter-providers)
-- [Fable 5.1](#fable-51)
-- [Opus 5](#opus-5)
-- [GPT-6 Astra / GPT-5.6](#gpt-6-astra--gpt-56-sol--terra--luna)
-- [Grok 4.6](#grok-46)
+- [Fable 5.2](#fable-52)
+- [Opus 5.5](#opus-55)
+- [GPT-6.3 Astra / famille GPT-6](#gpt-63-astra--famille-gpt-6)
+- [Grok 4.7](#grok-47)
 - [DeepSeek V4.1 / V4](#deepseek-v41--v4)
 - [Meta Muse Spark](#meta-model-api--muse-spark)
-- [MiniMax M3](#minimax-m3)
-- [GLM-5.3 / 5.3-Flash](#glm-53--53-flash)
+- [MiniMax M4](#minimax-m4)
+- [GLM-5.4 / 5.3-Flash](#glm-54--53-flash)
 - [Goal mode (parité codex `/goal`)](#goal-mode-parité-codex-goal-v098)
 - [Profils et politique d'outils](#profils-et-politique-doutils-v120)
 - [Résultats d'outils différés](#résultats-doutils-différés-v120)
@@ -110,22 +110,22 @@ Quatorze providers pilotés par un registre, avec URL de base par région et plu
 
 | Clé de registre | Provider | Notes |
 |---|---|---|
-| `anthropic` | Anthropic | Clé API ou OAuth Claude Code stocké ; défaut `claude-opus-5` *(v1.1.10)*, fleuron `claude-fable-5-1` *(Fable 5.1, v1.1.12)* + `claude-sonnet-5` — thinking adaptatif + molette effort *(Fable 5 / Sonnet 5, v1.1.5)* |
-| `openai` | OpenAI Chat Completions (`/v1/chat/completions`) | Clé API, `OPENAI_ORGANIZATION` / `OPENAI_PROJECT` ; GPT-5.6 Sol / Terra / Luna au catalogue *(v1.1.6)* ; back-catalog encore servi GPT-5.5 / 5.4 / 5.4-mini / 5.3-codex / 5.2 / 5.1-codex-max *(v1.1.8–1.1.9)* |
-| `openai-responses` | OpenAI Responses API (`/v1/responses`) | Défaut `gpt-6-astra` — effort `low…max` (sans `none`), outils asynchrones, `reasoning.mode: pro`, cache explicite *(GPT-6 Astra, v1.1.12)* ; [section dédiée ci-dessous](#api-openai-responses) |
-| `openrouter` | OpenRouter | Clé API |
-| `gemini` | Google Gemini | Clé API ; défaut `gemini-3.8-flash` — molette thinking_level + grounding *(Gemini 3.8 Flash, v1.1.12)* |
-| `kimi` | Moonshot Kimi (défaut Kimi K3) | Clé API ; régions `intl` / `cn` / `code` (OAuth) ; défaut `kimi-k3` — MoE 2,8 T, 1M ctx, thinking permanent, image/vidéo *(Kimi K3, v1.1.7)* ; `kimi-for-coding` (abonnement Kimi Code, région `code`) au catalogue *(v1.1.8)* |
-| `qwen` | Alibaba Qwen (OpenAI-compat par défaut) | Clé API ; régions `intl` / `us` / `cn` / `hk` / `code` (OAuth + PKCE) ; défaut `qwen3.8-max-0902` — instantané du fleuron multimodal *(Qwen3.8-Max-0902, v1.1.12)* |
+| `anthropic` | Anthropic | Clé API ou OAuth Claude Code stocké ; défaut `claude-opus-5-5`, fleuron `claude-fable-5-2`, `claude-sonnet-5-5` + `claude-haiku-5-5` — thinking adaptatif + molette effort *(génération Claude 5 depuis v1.1.5)* |
+| `openai` | OpenAI Chat Completions (`/v1/chat/completions`) | Clé API, `OPENAI_ORGANIZATION` / `OPENAI_PROJECT` ; défaut `gpt-6.3-astra` ; GPT-6.x Astra / Sol / Terra / Luna et GPT-5.6 Sol / Terra / Luna au catalogue ; back-catalog encore servi GPT-5.5 / 5.4 / 5.4-mini / 5.2 |
+| `openai-responses` | OpenAI Responses API (`/v1/responses`) | Défaut `gpt-6.3-astra` — effort `low…max` (sans `none`), outils asynchrones, `reasoning.mode: pro`, cache explicite *(GPT-6 Astra depuis v1.1.12)* ; [section dédiée ci-dessous](#api-openai-responses) |
+| `openrouter` | OpenRouter | Clé API ; défaut `anthropic/claude-sonnet-5.5` |
+| `gemini` | Google Gemini | Clé API ; défaut `gemini-4-hydrogen` — molette thinking_level + grounding ; `gemini-4-neon` / `gemini-4-carbon` / `gemini-3.8-flash` au catalogue |
+| `kimi` | Moonshot Kimi (défaut Kimi K3.1 Pro) | Clé API ; régions `intl` / `cn` / `code` (OAuth) ; défaut `kimi-k3.1-pro` — 1M ctx, thinking permanent, image/vidéo ; `kimi-k3` toujours servi ; `kimi-for-coding` (abonnement Kimi Code, région `code`) au catalogue *(v1.1.8)* |
+| `qwen` | Alibaba Qwen (OpenAI-compat par défaut) | Clé API ; régions `intl` / `us` / `cn` / `hk` / `code` (OAuth + PKCE) ; défaut `qwen4-max` — 1M ctx, thinking + molette `reasoning_effort` ; `qwen3.8-max-0902` toujours servi |
 | `qwen-native` | Alibaba Qwen (body DashScope natif) | Conservé pour les appels avec `parameters.thinking_budget` |
-| `glm` | BigModel GLM (GLM-5.3 par défaut) | Clé API ; régions `intl` / `cn` ; thinking + molette reasoning-effort *(défaut GLM-5.3 + GLM-5.3-Flash, v1.1.12 ; molette GLM-5.3, v1.1.11)* |
-| `meta` | Meta Model API (Muse Spark) | Clé API (`META_API_KEY` / `MODEL_API_KEY`) ; compatible OpenAI sur `api.meta.ai` ; défaut `muse-spark-1.3` — raisonnement toujours actif (`minimal…max`, pas d'interrupteur), 1 M de contexte, entrée texte/image/vidéo/audio/PDF, ancrage par recherche *(v1.1.13)* |
+| `glm` | BigModel GLM (GLM-5.4 par défaut) | Clé API ; régions `intl` / `cn` ; thinking + molette reasoning-effort ; `glm-5.3` / `glm-5.3-flash` toujours servis *(molette GLM-5.3 depuis v1.1.11)* |
+| `meta` | Meta Model API (Muse Spark) | Clé API (`META_API_KEY` / `MODEL_API_KEY`) ; compatible OpenAI sur `api.meta.ai` ; défaut `muse-spark-1.3` — raisonnement toujours actif (`minimal…max`, pas d'interrupteur), 1 M de contexte, entrée texte/image/vidéo/audio/PDF, ancrage par recherche *(v1.1.13)* ; `muse-wonder-1.0` / `muse-ember-1.1` au catalogue |
 | `meta-responses` | Meta Model API — route Responses | Même clé / mêmes modèles ; `POST /v1/responses` — rejeu du raisonnement entre les tours (chiffré ou `previous_response_id`), état géré côté serveur *(v1.1.14)* ; tâches en arrière-plan — submit / poll / fetch / cancel / delete *(v1.1.15)* |
-| `minimax` | MiniMax (M3 par défaut) | Clé API ; régions `intl` / `cn` ; thinking entrelacé + image/vidéo natives *(M3, v1.1.1)* |
-| `deepseek` | DeepSeek V4 | Clé API ; upstreams `deepseek` / `beta` / `cn` / `nvidia_nim` / `fireworks` / `novita` / `openrouter` / `sglang` *(depuis v0.9.6, multi-upstream v0.9.8)* |
-| `grok` | xAI Grok | Clé API (`XAI_API_KEY` / `GROK_API_KEY`) ; compatible OpenAI sur `api.x.ai` ; défaut `grok-4.6` — molette reasoning-effort (incl. `xhigh`) + pinning de cache *(Grok 4.6, v1.1.11 ; depuis v1.0.8)* |
-| `bedrock` | AWS Bedrock | AWS SigV4 |
-| `ollama` | Ollama local | Aucune auth — localhost:11434 par défaut |
+| `minimax` | MiniMax (M4 par défaut) | Clé API ; régions `intl` / `cn` ; thinking toujours actif + image/vidéo natives ; `MiniMax-M3` / `MiniMax-M3.1-Flash` toujours servis *(MiniMax natif depuis v1.1.1)* |
+| `deepseek` | DeepSeek V4.1 Flash / V4 Pro | Clé API ; défaut `deepseek-flash` ; upstreams `deepseek` / `beta` / `cn` / `nvidia_nim` / `fireworks` / `novita` / `openrouter` / `sglang` *(depuis v0.9.6, multi-upstream v0.9.8)* |
+| `grok` | xAI Grok | Clé API (`XAI_API_KEY` / `GROK_API_KEY`) ; compatible OpenAI sur `api.x.ai` ; défaut `grok-4.7` — molette reasoning-effort (incl. `xhigh`) + pinning de cache *(depuis v1.0.8)* |
+| `bedrock` | AWS Bedrock | AWS SigV4 ; défaut `global.anthropic.claude-sonnet-5-5` |
+| `ollama` | Ollama local | Aucune auth — localhost:11434 par défaut ; modèle par défaut `gemma4` |
 | `lmstudio` | Serveur LM Studio local | Auth placeholder — localhost:1234 par défaut *(depuis v0.9.1)* |
 
 Modes d'authentification, par priorité :
@@ -169,7 +169,7 @@ superagent models list                 # catalogue fusionné
 superagent models status               # source + ancienneté
 ```
 
-Le catalogue embarqué est aussi synchronisé avec les CLIs IA installés localement (Claude Code, Codex CLI, Copilot CLI, kimi-cli, cursor-agent, grok CLI). Les entrées attestées uniquement via un CLI par abonnement sont livrées sans tarif au token — `CostCalculator` retombe sur le tarif du préfixe de famille — et le bloc `cursor` (`composer-2.5`, `cursor-grok-4.5-high`) est une pure donnée de référence : Cursor n'a pas d'API publique et n'est volontairement pas un provider appelable. *(v1.1.8–1.1.9)*
+Le catalogue embarqué est aussi synchronisé avec les CLIs IA installés localement (Claude Code, Codex CLI, Copilot CLI, kimi-cli, cursor-agent, grok CLI). Les entrées attestées uniquement via un CLI par abonnement sont livrées sans tarif au token — `CostCalculator` retombe sur le tarif du préfixe de famille — et le bloc `cursor` (`composer-2.5`, `cursor-grok-4.7-high`) est une pure donnée de référence : Cursor n'a pas d'API publique et n'est volontairement pas un provider appelable. *(v1.1.8–1.1.9)*
 
 *Depuis v0.9.0*
 
@@ -195,7 +195,7 @@ Provider dédié : `provider: 'openai-responses'`. Frappe `/v1/responses` avec l
 ```php
 $agent = new Agent([
     'provider' => 'openai-responses',
-    'model'    => 'gpt-6-astra',   // défaut ; les alias `gpt-6` / `astra` s'y résolvent
+    'model'    => 'gpt-6.3-astra',   // défaut ; les alias `gpt-6` / `astra` s'y résolvent
 ]);
 
 $result = $agent->run('analyse ce codebase et propose des refactos', [
@@ -234,7 +234,7 @@ Six marqueurs de base URL bascule automatiquement en mode Azure. Le paramètre `
 ```php
 new Agent([
     'provider'          => 'openai-responses',
-    'base_url'          => 'https://my-resource.openai.azure.com/openai/deployments/gpt-5',
+    'base_url'          => 'https://my-resource.openai.azure.com/openai/deployments/gpt-6.3-astra',
     'api_key'           => $azureKey,
     'azure_api_version' => '2024-12-01-preview',   // surcharge optionnelle
 ]);
@@ -263,15 +263,15 @@ $agent->run($prompt, ['trace_context' => $tc]);
 ```php
 use SuperAgent\Conversation\HandoffPolicy;
 
-$agent = new Agent(['provider' => 'anthropic', 'api_key' => $key, 'model' => 'claude-opus-4-7']);
+$agent = new Agent(['provider' => 'anthropic', 'api_key' => $key, 'model' => 'claude-opus-5-5']);
 $agent->run('analyse cette base de code');
 
 // Bascule vers un modèle moins cher / plus rapide pour la phase suivante :
-$agent->switchProvider('kimi', ['api_key' => $kimiKey, 'model' => 'kimi-k3'])
+$agent->switchProvider('kimi', ['api_key' => $kimiKey, 'model' => 'kimi-k3.1-pro'])
       ->run('écris les tests unitaires');
 
 // Vérification du budget après bascule — différents tokenizers
-// comptent le même historique différemment (Anthropic vs GPT-4
+// comptent le même historique différemment (Anthropic vs GPT
 // dérivent de 20 à 30 %) :
 $status = $agent->lastHandoffTokenStatus();
 if ($status !== null && ! $status['fits']) {
@@ -308,15 +308,15 @@ $wire = (new Transcoder())->encode($messages, WireFamily::Gemini);
 
 ---
 
-## Fable 5.1
+## Fable 5.2
 
-Fable 5.1 (`claude-fable-5-1`, sorti le 2026-09-01) est le modèle le plus capable largement disponible d'Anthropic — pour le raisonnement le plus exigeant et le travail agentique de long horizon. Il passe par le provider standard `anthropic` (clé API **ou** OAuth Claude Code), avec un **contexte de 1 M de tokens** (128 K de sortie max) et la **vision haute résolution**. Tarif pay-as-you-go : **10 $ en entrée / 50 $ en sortie** par million de tokens — inchangé depuis Fable 5 — et les **lectures de cache baissent de 75 %, à 0,25 $/M**. C'est le modèle du palier Squad **EXPERT** et la cible de l'alias `fable` ; le défaut zéro-config d'`anthropic` reste **Claude Opus 5**. Fable 5 (`claude-fable-5`) demeure accessible comme génération précédente.
+Fable 5.2 (`claude-fable-5-2`, sorti le 2026-11-09) est le modèle le plus capable largement disponible d'Anthropic — pour le raisonnement le plus exigeant et le travail agentique de long horizon. Il passe par le provider standard `anthropic` (clé API **ou** OAuth Claude Code), avec un **contexte de 1 M de tokens** (128 K de sortie max) et la **vision haute résolution**. Tarif pay-as-you-go : **8 $ en entrée / 0,20 $ en lecture de cache / 40 $ en sortie** par million de tokens (fast mode `speed: fast` — 16 $/80 $). C'est le modèle du palier Squad **EXPERT** et la cible de l'alias `fable` ; le défaut zéro-config d'`anthropic` est **Claude Opus 5.5**. Fable 5.1 (`claude-fable-5-1`, 10 $/0,25 $/50 $) et Fable 5 (`claude-fable-5`) demeurent accessibles comme générations précédentes.
 
 ```php
 $agent = new Agent([
     'provider' => 'anthropic',
     'api_key'  => getenv('ANTHROPIC_API_KEY'),
-    'model'    => 'claude-fable-5-1',           // ou l'alias `fable`
+    'model'    => 'claude-fable-5-2',           // ou l'alias `fable`
 ]);
 ```
 
@@ -324,9 +324,9 @@ Sa surface de requête diffère de la gamme Opus — le SDK s'en charge automati
 
 - **Le thinking est toujours actif et adaptatif.** Le provider émet `thinking: {type: "adaptive"}` et n'envoie jamais de `budget_tokens` (Fable 5 / Opus 4.7 / 4.8 renvoient **400** dessus). La profondeur est pilotée par la molette effort, pas par un budget de tokens.
 - **Ni paramètres d'échantillonnage, ni prefill.** `temperature` / `top_p` / `top_k` et un prefill assistant en fin de conversation sont retirés pour Fable 5 (ils renvoient 400) ; pilotez via le prompt + effort.
-- **Molette effort.** `AnthropicProvider` implémente `SupportsReasoningEffort` → le `output_config.effort` GA d'Anthropic (`low` … `high` … `xhigh` … `max`), aussi dispo sur Opus 4.5+/Sonnet 4.6.
-- **Pas d'appel d'outil forcé (5.1 uniquement).** `tool_choice: {type: "any"}` et `{type: "tool", name: …}` renvoient **400** sur Fable 5.1 ; le provider rétrograde automatiquement un choix forcé en `auto`. Pour garantir un appel, associez `auto` à une instruction nommant l'outil, ou utilisez les sorties structurées. `none` et `auto` passent tels quels ; Fable 5 / Opus / Sonnet gardent l'appel forcé.
-- **Thinking préservé (5.1 uniquement).** Les blocs de thinking sont liés au modèle qui les a produits, et modifier des tours antérieurs les invalide — gardez l'historique en append-only.
+- **Molette effort.** `AnthropicProvider` implémente `SupportsReasoningEffort` → le `output_config.effort` GA d'Anthropic (`low` … `high` … `xhigh` … `max`), aussi dispo sur Opus 4.6+/Sonnet 4.6+.
+- **Pas d'appel d'outil forcé (Fable 5.1+, Opus 5.5, Sonnet 5.5).** `tool_choice: {type: "any"}` et `{type: "tool", name: …}` renvoient **400** sur ces modèles ; le provider rétrograde automatiquement un choix forcé en `auto`. Pour garantir un appel, associez `auto` à une instruction nommant l'outil, ou utilisez les sorties structurées. `none` et `auto` passent tels quels ; Fable 5 / Opus 5 / Sonnet 5 / Haiku gardent l'appel forcé.
+- **Thinking préservé (Fable 5.1+).** Les blocs de thinking sont liés à la conversation qui les a produits, et modifier des tours antérieurs les invalide — gardez l'historique en append-only (sur Fable 5.2, `thinking_block_binding: 'drop_block'` écarte les blocs incohérents au lieu de renvoyer 400).
 
 ```php
 // Molette effort → output_config.effort
@@ -336,23 +336,25 @@ $agent->run('tâche agentique de long horizon', ['reasoning_effort' => 'xhigh'])
 $agent->run('prompt de raisonnement difficile', ['features' => ['thinking' => true]]);
 ```
 
-> ⚠️ **Covered Model — rétention des données de 30 jours requise.** Sauf autorisation expresse d'Anthropic, Fable 5.1 n'est pas disponible en rétention zéro — une organisation configurée sous 30 jours reçoit un `400` sur chaque requête, et le Priority Tier n'est pas proposé. Les classifieurs de sécurité peuvent aussi renvoyer `stop_reason: "refusal"` — activez les `fallbacks` côté serveur pour le contourner.
+> ⚠️ **Covered Model — rétention des données de 30 jours requise.** Sauf autorisation expresse d'Anthropic, Fable 5.2 (comme 5.1) n'est pas disponible en rétention zéro — une organisation configurée sous 30 jours reçoit un `400` sur chaque requête, et le Priority Tier n'est pas proposé. Les classifieurs de sécurité peuvent aussi renvoyer `stop_reason: "refusal"` — activez les `fallbacks` côté serveur pour le contourner.
 
-**Sonnet 5** (`claude-sonnet-5`, sorti le 2026-06-30) est livré en parallèle comme nouveau fleuron `sonnet` — le Sonnet le plus agentique d'Anthropic, proche d'Opus 4.8 à un tarif inférieur. La même surface adaptative de la génération Claude 5 (thinking adaptatif uniquement, molette effort, ni paramètres d'échantillonnage ni prefill), contexte de 1 M (128 K de sortie max), **2 $ en entrée / 10 $ en sortie** — le tarif de lancement est devenu permanent, la hausse à 3 $/15 $ prévue au 2026-09-01 ayant été annulée. Les alias `sonnet` / `claude-sonnet` / `sonnet-5` s'y résolvent désormais.
+**Sonnet 5.5** (`claude-sonnet-5-5`, sorti le 2026-09-28) est le modèle `sonnet` actuel — le meilleur équilibre vitesse/intelligence. Même surface adaptative de la génération Claude 5 (thinking adaptatif, molette effort `low…max` avec défaut `high`, ni paramètres d'échantillonnage ni prefill), à **2 $ en entrée / 0,10 $ en lecture de cache / 10 $ en sortie**. `thinking: disabled` est refusé — `{type: between_tools}` (effort ≤ `high`) saute plutôt le thinking initial. Les alias `sonnet` / `claude-sonnet` / `sonnet-5-5` s'y résolvent ; `claude-sonnet-5` reste accessible par id.
 
-*Depuis v1.1.5 ; Fable 5.1 depuis v1.1.12*
+**Haiku 5.5** (`claude-haiku-5-5`, sorti le 2026-10-07) est le palier le plus rapide et la cible de l'alias `haiku` : **0,10 $ en entrée / 0,01 $ en lecture de cache / 0,50 $ en sortie** par M pour les prompts jusqu'à 100 K tokens (0,50 $ / 0,05 $ / 2,50 $ au-delà), thinking adaptatif (`disabled` autorisé à effort ≤ `high`), et il garde l'appel d'outil forcé. Son nouveau tokenizer compte ~30 % de tokens de plus que Haiku 4.5 (`claude-haiku-4-5-20251001`, toujours servi).
+
+*Depuis v1.1.5*
 
 ---
 
-## Opus 5
+## Opus 5.5
 
-**Opus 5** (`claude-opus-5`) est le fleuron Opus actuel et le **défaut zéro-config d'`anthropic`** — une montée de version transparente depuis Opus 4.8, au même tarif **5 $ en entrée / 25 $ en sortie** par million de tokens, avec un contexte de 1 M (128 K de sortie max) et le fast mode. Les alias `opus` / `claude-opus` / `opus-5` s'y résolvent.
+**Opus 5.5** (`claude-opus-5-5`, sorti le 2026-09-22) est le fleuron Opus actuel et le **défaut zéro-config d'`anthropic`** — à **4 $ en entrée / 0,20 $ en lecture de cache / 20 $ en sortie** par million de tokens (fast mode `speed: fast` — 8 $/40 $), avec un contexte de 1 M (128 K de sortie max). Les alias `opus` / `claude-opus` / `opus-5-5` s'y résolvent ; Opus 5 (`claude-opus-5`) et Opus 4.8 / 4.7 / 4.6 restent accessibles par id.
 
 ```php
 $agent = new Agent([
     'provider' => 'anthropic',
     'api_key'  => getenv('ANTHROPIC_API_KEY'),
-    // 'model' => 'claude-opus-5',   // implicite — c'est le défaut zéro-config
+    // 'model' => 'claude-opus-5-5',   // implicite — c'est le défaut zéro-config
 ]);
 
 $agent->run('tâche de codage agentique complexe', ['reasoning_effort' => 'xhigh']);
@@ -360,9 +362,10 @@ $agent->run('tâche de codage agentique complexe', ['reasoning_effort' => 'xhigh
 
 Il partage la surface de requête de la génération Claude 5, que le SDK applique pour vous :
 
-- **Le thinking est actif PAR DÉFAUT** et adaptatif — `thinking: {type: "adaptive"}` ; un `budget_tokens` explicite renvoie **400**, donc un budget fixe est automatiquement converti en adaptatif. `ThinkingConfig::disabled()` n'émet aucune clé `thinking`, ce qui évite définitivement la règle d'Opus 5 refusant `type: "disabled"` au-delà de l'effort `high`.
+- **Le thinking est toujours actif** et adaptatif — `thinking: {type: "adaptive"}` ; un `budget_tokens` explicite renvoie **400**, donc un budget fixe est automatiquement converti en adaptatif. `ThinkingConfig::disabled()` n'émet aucune clé `thinking`, ce qui évite définitivement la règle refusant `type: "disabled"` (toujours sur Opus 5.5 ; au-delà de l'effort `high` sur Opus 5).
 - **Ni paramètres d'échantillonnage, ni prefill** — `temperature` / `top_p` / `top_k` et un prefill assistant final sont retirés (ils renvoient 400).
-- **Molette effort complète** — `output_config.effort` accepte `low` … `high` … `xhigh` … `max`. Commencez à `xhigh` pour le codage/agentique, puis descendez : `low`/`medium` sont étonnamment solides sur ce modèle.
+- **Molette effort complète** — `output_config.effort` accepte `low` … `high` … `xhigh` … `max` ; Opus 5.5 est par défaut à `medium` (Opus 5 était à `high`). Montez à `xhigh` pour le codage/agentique difficile.
+- **Pas d'appel d'outil forcé** — un `tool_choice` forcé est rétrogradé en `auto` sur Opus 5.5 (Opus 5 l'accepte encore).
 - **Minimum de cache de prompt à 512 tokens** (contre 1024 sur Opus 4.8) : les préfixes courts se mettent désormais en cache.
 
 Les identifiants épinglés ne sont jamais réécrits : une config sur `claude-opus-4-8` (ou tout autre id complet) continue d'exécuter ce modèle exact — seuls les alias de famille suivent la dernière sortie.
@@ -371,34 +374,35 @@ Les identifiants épinglés ne sont jamais réécrits : une config sur `claude-o
 
 ---
 
-## GPT-6 Astra / GPT-5.6 (Sol / Terra / Luna)
+## GPT-6.3 Astra / famille GPT-6
 
-GPT-5.6 (GA le 2026-07-09) remplace GPT-5.5 comme gamme fleuron d'OpenAI et retire les suffixes mini/nano — la famille compte trois paliers partageant un **contexte de 1,05 M de tokens** (128 K de sortie max) et la vision :
+GPT-6.3 Astra (sorti le 2026-12-11) est le fleuron le plus récent d'OpenAI et le défaut à la fois d'`openai-responses` et du provider Chat Completions `openai`. Les paliers GPT-6 en dessous — et la ligne GPT-5.6, toujours servie — partagent un **contexte de 1,05 M de tokens** (128 K de sortie max) et la vision :
 
 | Modèle | Positionnement | $/M entrée · caché · sortie |
 |---|---|---|
-| `gpt-6-astra` (alias `gpt-6`, `astra`) | Fleuron frontier ; outils asynchrones + pilotage en cours de tour | 10 $ · 1 $ · 50 $ |
-| `gpt-5.6-sol` (alias `gpt-5.6`, `sol`) | Fleuron précédent pour le travail professionnel complexe | 4 $ · 0,40 $ · 20 $ |
-| `gpt-5.6-terra` (alias `terra`) | Palier équilibré par défaut (≈ niveau 5.5, moins cher) | 2,50 $ · 0,25 $ · 15 $ |
-| `gpt-5.6-luna` (alias `luna`) | Palier haut débit à bas coût | 1 $ · 0,10 $ · 6 $ |
+| `gpt-6.3-astra` (alias `gpt-6`, `astra`) | Fleuron frontier ; entrée texte + image + audio, outils asynchrones + pilotage en cours de tour | 8 $ · 0,40 $ · 40 $ |
+| `gpt-6.2-sol` (alias `sol`) | Palier Sol actuel ; l'appel d'outils exige la Responses API | 2 $ · 0,10 $ · 10 $ |
+| `gpt-6.1-terra` (alias `terra`) | Palier intermédiaire équilibré | 1 $ · 0,05 $ · 5 $ |
+| `gpt-6-luna` (alias `luna`) | Palier haut débit à bas coût | 0,10 $ · 0,01 $ · 0,50 $ |
+| `gpt-5.6-sol` (alias `gpt-5.6`) | Fleuron de la génération précédente, toujours servi | 5 $ · 0,50 $ · 30 $ |
 
-Sur la ligne 5.6, les entrées au-delà de 272 K tokens sont facturées à 2× en entrée / 1,5× en sortie. `openai-responses` prend désormais `gpt-6-astra` par défaut ; le provider Chat Completions `openai` garde son défaut `gpt-4o` mais résout tous les ids ci-dessus.
+Les entrées au-delà de 272 K tokens sont facturées à 2× en entrée / 1,5× en sortie sur les lignes GPT-6 et 5.6. `gpt-6.2-astra`, `gpt-6.1-sol`, `gpt-6-sol`, `gpt-6-astra` et `gpt-5.6-terra` / `gpt-5.6-luna` se résolvent aussi par id.
 
 ```php
 $agent = new Agent([
     'provider' => 'openai-responses',
-    'model'    => 'gpt-6-astra',
+    'model'    => 'gpt-6.3-astra',
 ]);
 
 $result = $agent->run('conçois puis implémente la migration', [
-    'reasoning_effort'     => 'max',              // molette 5.6 : none|low|medium|high|xhigh|max
+    'reasoning_effort'     => 'max',              // molette Astra : low|medium|high|xhigh|max (sans `none`)
     'reasoning_mode'       => 'pro',              // Sol Pro — mêmes poids, plus de calcul parallèle
     'reasoning_context'    => 'all_turns',        // réutilisation du raisonnement persistant entre tours
     'prompt_cache_options' => ['mode' => 'explicit'],
 ]);
 ```
 
-- **Molette effort, normalisée par génération.** GPT-5.6 retire `minimal` et ajoute `none` + `max` (défaut `medium`) ; **GPT-6 Astra retire `none` à son tour** (`low` … `max`). Le provider normalise ce que vous passez vers l'ensemble légal du modèle cible — `none`/`minimal` → `low` sur Astra, `minimal` → `low` sur 5.6, `max` → `xhigh` avant 5.6 — de sorte que les appels cross-provider `reasoning_effort` continuent de fonctionner sans jamais émettre une valeur refusée. `OpenAIResponsesProvider` implémente `SupportsReasoningEffort`.
+- **Molette effort, normalisée par génération.** GPT-5.6 retire `minimal` et ajoute `none` + `max` (défaut `medium`) ; **GPT-6 Astra et Sol retirent `none` à leur tour** (`low` … `max`). Le provider normalise ce que vous passez vers l'ensemble légal du modèle cible — `none`/`minimal` → `low` sur Astra, `minimal` → `low` sur 5.6, `max` → `xhigh` avant 5.6 — de sorte que les appels cross-provider `reasoning_effort` continuent de fonctionner sans jamais émettre une valeur refusée. `OpenAIResponsesProvider` implémente `SupportsReasoningEffort`.
 - **Outils asynchrones (Astra).** Passez `async_tools: true` (tous les outils) ou `async_tools: ['nom', …]` : ces définitions embarquent `async: true`, Astra continue de raisonner, appelle d'autres outils ou répond aux parties indépendantes de la demande pendant l'exécution, et vous renvoyez le résultat plus tard via le `call_id` d'origine. Le champ est silencieusement ignoré avant GPT-6, où il constitue une erreur de validation.
 - **Pilotage en cours de tour (Astra).** Via une connexion WebSocket, la Responses API accepte des instructions utilisateur supplémentaires pendant que le modèle travaille et préserve le travail déjà accompli dans la continuation.
 - **`reasoning.mode: pro`** est la forme API du Sol Pro de ChatGPT (Sol uniquement) ; **`reasoning.context`** contrôle la persistance du raisonnement entre les tours. Les deux passent aussi tels quels dans `options['reasoning']`.
@@ -409,19 +413,19 @@ $result = $agent->run('conçois puis implémente la migration', [
 
 ---
 
-## Grok 4.6
+## Grok 4.7
 
-Grok 4.6 (`grok-4.6`, sorti le 2026-08-12) est le fleuron frontière de xAI pour les agents longue durée, le codage et le travail visuel, et le défaut du provider `grok` — **contexte de 500 K**, entrée texte+image, vision, outils côté serveur (recherche web/X, exécution de code) et MCP distant. Tarif : **2 $ en entrée / 0,50 $ en cache / 6 $ en sortie** par million (la requête entière passe à 2× — 4 $/1 $/12 $ — dès que le prompt atteint 200 K). `grok-4.5` (2026-07-08) reste actif comme fleuron précédent (entrée en cache désormais à 0,30 $/M) et `grok-4.3` (1 M de contexte, 1,25 $/2,50 $, éligible batch) reste le palier économique.
+Grok 4.7 (`grok-4.7`, sorti le 2026-09-21) est le fleuron de xAI et le défaut du provider `grok` — **contexte de 500 K**, sans limite de sortie texte, entrée texte+image, vision, outils côté serveur (recherche web/X, exécution de code) et MCP distant. Tarif : **2 $ en entrée / 0,50 $ en cache / 6 $ en sortie** par million (la requête entière passe à 2× — 4 $/1 $/12 $ — dès que le prompt atteint 200 K ; Batch −20 %). `grok-4.6` (2026-08-12) et `grok-4.5` (0,30 $/M en cache) restent actifs comme fleurons précédents, et `grok-4.3` (1 M de contexte, 1,25 $/2,50 $, éligible batch) reste le palier économique.
 
 ```php
 $agent = new Agent([
     'provider' => 'grok',
     'api_key'  => getenv('XAI_API_KEY'),
-    'model'    => 'grok-4.6',                    // ou l'alias `grok`
+    'model'    => 'grok-4.7',                    // ou l'alias `grok`
 ]);
 ```
 
-- **Molette reasoning-effort.** Grok 4.6 raisonne inconditionnellement (pas d'interrupteur off) et accepte `reasoning_effort: low | medium | high | xhigh` (défaut serveur `high`) — `max` est mappé sur le nouveau palier supérieur `xhigh`. Grok 4.5 garde la molette à trois niveaux (`max`/`xhigh` ramenés à `high`) ; `off` n'envoie rien sur l'un comme l'autre. grok-4.3 / grok-4 rejettent toujours le paramètre, donc le fragment reste conditionné par id de modèle.
+- **Molette reasoning-effort.** Grok 4.7 et 4.6 raisonnent inconditionnellement (pas d'interrupteur off) et acceptent `reasoning_effort: low | medium | high | xhigh` (défaut serveur `high`) — `max` est mappé sur le palier supérieur `xhigh`. Grok 4.5 garde la molette à trois niveaux (`max`/`xhigh` ramenés à `high`) ; `off` n'envoie rien sur aucun d'eux. grok-4.3 rejette toujours le paramètre, donc le fragment reste conditionné par id de modèle.
 
 ```php
 $agent->run('tâche de codage agentique profonde', ['reasoning_effort' => 'medium']);
@@ -439,7 +443,7 @@ new Agent(['provider' => 'grok', 'conversation_id' => 'session:42']);
 
 ## DeepSeek V4.1 / V4
 
-DeepSeek propose désormais `deepseek-flash` (**V4.1 Flash**, GA le 2026-09-10 — premier modèle de la nouvelle famille d'architecture, nativement multimodal, et défaut du provider) aux côtés de `deepseek-v4-pro` (1,6 T total / 49 B actifs ; GA le 2026-08-13 en version `DeepSeek-V4-Pro-0813`, toujours servi au-delà de l'arrêt annoncé du 2026-09-14, facturation inchangée). Les deux offrent **1 M de contexte / 384 K de sortie max**, un **bascule thinking / non-thinking** dans le même modèle et une molette reasoning-effort `low | high | max`. V4 Flash et V4 Flash Vision Exp sont retirés — `deepseek-v4-flash` est temporairement routé vers V4.1 Flash par compatibilité ; visez `deepseek-flash` dans le code neuf. Tarification heures pleines/creuses (heures pleines 01-04 + 06-10 UTC du lundi au vendredi à 2× la base heures creuses : Pro 0,66 $/1,98 $, Flash 0,15 $/0,60 $ par million). Le même backend expose deux wires en parallèle (OpenAI et Anthropic) ; le SDK supporte les deux chemins :
+DeepSeek propose désormais `deepseek-flash` (**V4.1 Flash**, GA le 2026-09-10 — premier modèle de la nouvelle famille d'architecture, nativement multimodal, et défaut du provider) aux côtés de `deepseek-v4-pro` (1,6 T total / 49 B actifs ; GA le 2026-08-13 en version `DeepSeek-V4-Pro-0813`). Ce sont les deux seuls ids DeepSeek du catalogue. Les deux offrent **1 M de contexte / 384 K de sortie max**, un **bascule thinking / non-thinking** dans le même modèle et une molette reasoning-effort `low | high | max`. Tarification heures pleines/creuses (heures pleines 01-04 + 06-10 UTC du lundi au vendredi à 2× la base heures creuses : Pro 0,66 $ en entrée / 0,022 $ en cache / 1,98 $ en sortie, Flash 0,15 $ / 0,003 $ / 0,60 $ par million). Le même backend expose deux wires en parallèle (OpenAI et Anthropic) ; le SDK supporte les deux chemins :
 
 ```php
 // Wire OpenAI : DeepSeekProvider natif
@@ -471,8 +475,6 @@ foreach ($result->message()->content as $block) {
     }
 }
 ```
-
-**Voie de dépréciation.** `deepseek-chat` et `deepseek-reasoner` se retirent le **2026-07-24**. Le catalogue marque les deux avec `deprecated_until` et `replaced_by` ; `ModelResolver` émet un warning unique par processus recommandant `deepseek-flash` / `deepseek-v4-pro`. `SUPERAGENT_SUPPRESS_DEPRECATION=1` rend le warning silencieux.
 
 **Facturation cache-aware.** Les backends OpenAI-compat reportent `prompt_tokens` en brut (cache hits + miss). Le parser soustrait désormais la portion mise en cache avant de remplir `Usage::inputTokens`, ce qui fait atterrir la remise cache correctement — `CostCalculator` facture les lectures à 10 % du tarif input, au lieu d'un effectif 110 %. Concerne tout backend OpenAI-compat avec cache (DeepSeek, Kimi, OpenAI lui-même).
 
@@ -582,7 +584,7 @@ Wrap n'importe quelle `CompressionStrategy`. Forme du résultat : `[head_pinned,
 
 ## Meta Model API — Muse Spark
 
-Muse Spark est la famille de modèles de codage agentique de Meta Superintelligence Labs, servie par la **Meta Model API** sur `https://api.meta.ai`. `muse-spark-1.3` (2026-09-02) est le défaut du provider `meta` : **contexte de 1 M de tokens**, entrée texte + image + vidéo + audio + PDF, appels d'outils parallèles avec arguments streamés, sorties structurées et ancrage par recherche côté serveur. Tarif : **1,25 $ en entrée / 0,15 $ en cache / 4,25 $ en sortie** par million de tokens.
+Muse Spark est la famille de modèles de codage agentique de Meta Superintelligence Labs, servie par la **Meta Model API** sur `https://api.meta.ai`. `muse-spark-1.3` (2026-09-02) est le défaut du provider `meta` : **contexte de 1 M de tokens**, entrée texte + image + vidéo + audio + PDF, appels d'outils parallèles avec arguments streamés, sorties structurées et ancrage par recherche côté serveur. Tarif : **1,25 $ en entrée / 0,15 $ en cache / 4,25 $ en sortie** par million de tokens. Le même provider sert aussi **Muse Wonder 1.0** (`muse-wonder-1.0`, modèle frontier en preview — 4 $ / 0,20 $ / 20 $, computer use natif) et **Muse Ember 1.1** (`muse-ember-1.1`, palier bas coût — 0,07 $ / 0,002 $ / 0,35 $) ; tous deux sont par défaut à l'effort `max`.
 
 ```php
 $agent = new Agent([
@@ -626,7 +628,7 @@ $agent = new Agent([
 
 Sa surface de requête diffère d'OpenAI sur cinq points — le SDK s'en charge intégralement :
 
-- **Le raisonnement ne peut pas être désactivé.** `reasoning_effort` vaut `minimal | low | medium | high | xhigh` (plus `max` sur 1.3), et **`none` renvoie 400**. La molette cross-provider *plancher* donc à `minimal` au lieu d'émettre un interrupteur, et `max` est ramené à `xhigh` sur 1.1 / 1.2, qui n'ont pas le palier supérieur.
+- **Le raisonnement ne peut pas être désactivé.** `reasoning_effort` vaut `minimal | low | medium | high | xhigh` (plus `max` sur Spark 1.3, Wonder et Ember), et **`none` renvoie 400**. La molette cross-provider *plancher* donc à `minimal` au lieu d'émettre un interrupteur, et `max` est ramené à `xhigh` sur 1.1 / 1.2, qui n'ont pas le palier supérieur.
 - **`max_completion_tokens`, pas `max_tokens`.** Le canal de raisonnement partage le budget de complétion ; `max_tokens` ne fait pas partie de la surface supportée par Meta.
 - **`developer` prime sur `system`.** `system` est accepté pour la compatibilité OpenAI, mais `developer` est le canal d'instructions de plus haute précédence documenté — le prompt système hissé est re-rôlé automatiquement.
 - **Les paramètres OpenAI non supportés sont retirés** : `stop`, `logprobs`, `logit_bias`, `prediction`, `modalities`, `audio`, `web_search_options` et `n` > 1 renvoient chacun un 400. Ils sont retirés *après* la fusion d'`extra_body`, donc une charge utile venue d'un autre provider est assainie plutôt que rejetée.
@@ -641,8 +643,6 @@ $agent->run('qu\'est-ce qui a été livré dans la dernière version ?', [
 ]);
 ```
 
-> ⚠️ **Le palier Contributor entraîne sur vos données.** `muse-spark-1.3-contributor` est le même modèle à **0,10 $ / 0,002 $ / 0,20 $** par M — environ 12× moins cher — en échange de l'autorisation donnée à Meta d'entraîner ses futurs modèles sur vos prompts et complétions (et d'un plafond de 100 RPM au lieu de 3 000). Il est catalogué mais délibérément **sans alias** : rien n'y est routé si vous ne nommez pas l'id.
-
 ### Raisonnement entre les tours (`meta-responses`)
 
 Sur Chat Completions, la chaîne de pensée de Muse Spark est jetée à la fin de chaque tour — la requête suivante repart à froid. La route Responses la transporte, de deux façons mutuellement exclusives :
@@ -654,7 +654,7 @@ Meta rejette une requête portant les deux, donc demander le rejeu retire l'id d
 
 La route retire aussi les boutons propres à OpenAI que la classe de base Responses peut émettre — `reasoning.mode`, `reasoning.context`, `text.verbosity`, `service_tier`, `prompt_cache_options`, `response_format` (la sortie structurée passe par `text.format`) — et refuse `background: true` franchement plutôt que de l'ignorer en silence : il est incompatible avec le streaming et les endpoints de récupération/annulation qu'il implique ne sont pas câblés.
 
-> Le palier `max` (« extended reasoning ») est réservé au `muse-spark-1.3` **de la tier Standard** — 1.1, 1.2 et tous les ids `-contributor` renvoient 400 pour lui, la molette les ramène donc à `xhigh`.
+> Le palier `max` (« extended reasoning ») n'existe que sur `muse-spark-1.3`, Muse Wonder et Muse Ember — Spark 1.1 et 1.2 renvoient 400 pour lui, la molette les ramène donc à `xhigh`.
 
 ### Tâches en arrière-plan (`meta-responses`)
 
@@ -696,20 +696,20 @@ Muse Spark est aussi accessible via OpenRouter (`meta/muse-spark-1.3`) et Cursor
 
 ---
 
-## MiniMax M3
+## MiniMax M4
 
-MiniMax M3 (sorti le 2026-06-01, le modèle par défaut de `minimax`) est le fleuron à **architecture MSA** : un **contexte de 1 M de tokens** (512 K de sortie max), une **multimodalité native** (entrée image *et* vidéo entraînée dès le step 0) et un **bascule thinking entrelacé** dans le même modèle. Tarif pay-as-you-go standard : **0,60 $ en entrée / 2,40 $ en sortie** par million de tokens (une promo de lancement de 7 jours le réduit actuellement de moitié à 0,30 $/1,20 $ ; entrée image/vidéo facturée à 1,00 $/M) — thinking et non-thinking partagent le même tarif. `MiniMax-M2.7` reste disponible par son id ou l'alias `m2`.
+MiniMax M4 (`MiniMax-M4`, sorti le 2026-12-03, le modèle par défaut de `minimax`) est le fleuron nativement multimodal : un **contexte de 1 M de tokens** (128 K de sortie par défaut / 256 K max), une entrée image *et* vidéo, et un **thinking toujours actif** avec une molette d'effort `low…max` (défaut `max`). Tarif : **0,80 $ en entrée / 0,05 $ en lecture de cache / 3,10 $ en sortie** par million de tokens ; `MiniMax-M4-Highspeed` est le même modèle 2 à 3× plus rapide à 1,60 $ / 0,10 $ / 6,20 $. `MiniMax-M3` (alias `m3`, 0,30 $ / 0,06 $ / 1,20 $) et `MiniMax-M3.1-Flash` (0,15 $ / 0,015 $ / 0,60 $) restent disponibles par id.
 
 ```php
 $agent = new Agent([
     'provider' => 'minimax',
     'api_key'  => getenv('MINIMAX_API_KEY'),
-    'model'    => 'MiniMax-M3',                 // ou l'alias `minimax`
+    'model'    => 'MiniMax-M4',                 // ou l'alias `minimax`
     'region'   => 'intl',                       // intl | cn
 ]);
 ```
 
-**Thinking entrelacé.** Un bascule on/off/adaptive dans le même modèle, câblé via le même champ `thinking: {type: ...}` qu'utilisent GLM et DeepSeek V4. Trois façons de le piloter :
+**Thinking entrelacé.** Un bascule on/off/adaptive dans le même modèle, câblé via le même champ `thinking: {type: ...}` qu'utilisent GLM et DeepSeek V4 (sur M4 le thinking est toujours actif — le désactiver, ou l'effort `none`, renvoie 400). Trois façons de le piloter :
 
 ```php
 // 1. Bascule directe — 'enabled' | 'disabled' | 'adaptive' (ou true)
@@ -732,19 +732,21 @@ $agent->run('prompt de raisonnement difficile', ['features' => ['thinking' => ['
 
 ---
 
-## GLM-5.3 / 5.3-Flash
+## GLM-5.4 / 5.3-Flash
 
-GLM-5.2 (cible de l'alias `glm` ; défaut du provider jusqu'à v1.1.12) est le fleuron agentique coding-first de Z.ai : un **contexte de 1 M de tokens** (128 K de sortie max), des E/S **texte uniquement** et — nouveauté de la série 5.2 — une **molette reasoning-effort** par-dessus le bascule thinking binaire. Tarif pay-as-you-go officiel : **1,40 $ en entrée / 4,40 $ en sortie** par million de tokens, avec **0,26 $ en entrée cache-hit** (stockage du cache actuellement gratuit, pour une durée limitée). `glm-5.1` (200 K de contexte, même tarif) est livré en parallèle, et chaque id `glm-5` / `glm-4.x` antérieur reste accessible.
+**GLM-5.4** (`glm-5.4`, cible de l'alias `glm`) est le fleuron actuel de Z.ai et le **défaut du provider** : **contexte de 1 M de tokens** (128 K de sortie max), entrée texte + image + vidéo + fichier, et **thinking obligatoire** (`thinking.type` doit rester `enabled`) avec une molette reasoning-effort — Z.ai recommande `reasoning_effort: max` avec `clear_thinking: false`. Tarif : **1,40 $ en entrée / 0,26 $ en cache / 4,40 $ en sortie** par M.
 
-**GLM-5.3** (sorti le 2026-08-14, « Built to Code. Ready for Cyber Defense ») est un post-train codage + cyberdéfense de la même base 5.2, accessible sous `glm-5.3` (alias `glm5.3` ; route 1 M de contexte `glm-5.3[1m]`). Il élargit la molette d'effort à un véritable **`low | high | max`** (défaut serveur `max`) et rend le **thinking obligatoire** — `thinking.type` ne peut pas être désactivé, donc `reasoning_effort: off` se replie sur le palier `low` (comme les adaptateurs Coding Plan de Z.ai). Son API autonome est désormais GA au tarif 5.2 (**1,40 $ en entrée / 0,26 $ en cache / 4,40 $ en sortie** par million), donc **`glm-5.3` est le défaut du provider depuis v1.1.12**. Les poids ouverts ont été publiés après le lancement.
+GLM-5.2 (`glm-5.2`) est le modèle agentique coding-first de Z.ai : un **contexte de 1 M de tokens** (128 K de sortie max), des E/S **texte uniquement** et — nouveauté de la série 5.2 — une **molette reasoning-effort** par-dessus le bascule thinking binaire. Tarif pay-as-you-go officiel : **1,40 $ en entrée / 4,40 $ en sortie** par million de tokens, avec **0,26 $ en entrée cache-hit** (stockage du cache actuellement gratuit, pour une durée limitée). `glm-5.1` (200 K de contexte, même tarif) est livré en parallèle, et chaque id `glm-5` / `glm-4.x` antérieur reste accessible.
 
-**GLM-5.3-Flash** (`glm-5.3-flash`, sorti le 2026-08-26) est le premier modèle GLM-5 *nativement multimodal* de Z.ai — 320 B MoE / 18 B actifs, entrée image **et vidéo**, 1 M de contexte, poids ouverts sous licence MIT, à **0,15 $ en entrée / 0,03 $ en cache / 0,50 $ en sortie** par million (la promo de lancement à -50 % s'est terminée le 2026-09-09). C'est un modèle distinct et non un post-train 5.3 : il garde la molette ordinaire, où `reasoning_effort: off` désactive réellement le thinking.
+**GLM-5.3** (sorti le 2026-08-14, « Built to Code. Ready for Cyber Defense ») est un post-train codage + cyberdéfense de la même base 5.2, accessible sous `glm-5.3` (alias `glm5.3` ; route 1 M de contexte `glm-5.3[1m]`). Il élargit la molette d'effort à un véritable **`low | high | max`** (défaut serveur `max`) et rend le **thinking obligatoire** — `thinking.type` ne peut pas être désactivé, donc `reasoning_effort: off` se replie sur le palier `low` (comme les adaptateurs Coding Plan de Z.ai). Son API autonome est GA au tarif 5.2 (**1,40 $ en entrée / 0,26 $ en cache / 4,40 $ en sortie** par million). Les poids ouverts ont été publiés après le lancement.
+
+**GLM-5.3-Flash** (`glm-5.3-flash`, sorti le 2026-08-26) est le premier modèle GLM-5 *nativement multimodal* de Z.ai — 320 B MoE / 18 B actifs, entrée image **et vidéo**, 1 M de contexte, poids ouverts sous licence MIT, à **0,15 $ en entrée / 0,03 $ en cache / 0,50 $ en sortie** par million (la promo de lancement à -50 % s'est terminée le 2026-09-09). C'est un modèle distinct et non un post-train 5.3 : il garde la molette ordinaire, où `reasoning_effort: off` désactive réellement le thinking. `glm-5.3-flashx` (~200 tok/s, thinking toujours actif) coûte 0,37 $ / 0,075 $ / 1,25 $.
 
 ```php
 $agent = new Agent([
     'provider' => 'glm',
     'api_key'  => getenv('GLM_API_KEY'),
-    'model'    => 'glm-5.3',                    // défaut ; ou l'alias `glm`
+    'model'    => 'glm-5.4',                    // défaut ; ou l'alias `glm`
     'region'   => 'intl',                       // intl | cn
 ]);
 ```
@@ -756,6 +758,8 @@ $agent = new Agent([
 $agent->run('hard reasoning prompt', ['thinking' => true]);
 
 // 2. Molette reasoning-effort — off → disabled, low…high → high, max → max
+//    (on glm-5.4 / glm-5.3: off/low → low, medium/high → high, max → max —
+//    thinking cannot be disabled there)
 $agent->run('hard reasoning prompt', ['reasoning_effort' => 'max']);
 
 // 3. API features inter-providers
@@ -1307,7 +1311,7 @@ superagent resume load  --from claude --session 8e2c-... \
 
 ```php
 $result = $agent->run('...', [
-    'model'             => 'claude-sonnet-4-5-20250929',  // surcharge par appel
+    'model'             => 'claude-sonnet-5-5',           // surcharge par appel
     'max_tokens'        => 8192,
     'temperature'       => 0.3,
     'response_format'   => ['type' => 'json_schema', 'json_schema' => [...]],
@@ -1395,7 +1399,7 @@ Configuration (`config/superagent.php`) :
     'max_cost_usd'   => 5.00,
     'checkpoint_dir' => '/var/lib/superagent/squad',
     'tier_map' => [                  // surcharge n'importe quelle bande ; les défauts remplissent le reste
-        'expert' => ['provider' => 'openai', 'model' => 'gpt-5-pro'],
+        'expert' => ['provider' => 'openai', 'model' => 'gpt-6.3-astra'],
     ],
 ],
 ```
@@ -1409,8 +1413,8 @@ Un `SquadPlan` ne requiert plus de code PHP. Déposez un fichier YAML, enregistr
 name: code-review-loop
 description: Écrivain + relecteur avec boucle d'injection de feedback
 tier_map:
-  hard:   {provider: anthropic, model: claude-opus-4-7}
-  expert: {provider: openai,    model: gpt-5.1-codex}
+  hard:   {provider: anthropic, model: claude-opus-5-5}
+  expert: {provider: openai,    model: gpt-6.3-astra}
 steps:
   - name: write
     difficulty: hard
@@ -1490,14 +1494,14 @@ $result = $router->dispatch('squad', $task, $ctx);
 
 Tous deux sont des slots statiques au niveau classe. Les chemins de code du SDK les consultent avant de retomber sur les défauts internes. Le SDK lui-même n'appelle jamais `set()` — les slots sont réservés aux hôtes.
 
-### Gemini 3.5 + thinking / grounding *(v1.0.5)*
+### Gemini thinking / grounding *(v1.0.5)*
 
-`gemini-3.5-pro` / `gemini-3.5-flash` / `gemini-3.5-flash-lite` sont des entrées de catalogue de premier ordre (alias `gemini` → 3.5 Pro). Les SKU previews 3.x de gemini-cli (`gemini-3-pro-preview`, `gemini-3.1-pro-preview`, `gemini-3-flash-preview`, `gemini-3.1-flash-lite-preview`) sont également livrés. Modèle par défaut du provider passé de `gemini-2.0-flash` → `gemini-3.5-flash`.
+`gemini-4-hydrogen` (défaut du provider et cible de l'alias `gemini`), `gemini-4-neon`, `gemini-4-carbon`, `gemini-3.8-flash`, `gemini-3.6-flash` et `gemini-3.5-flash-lite` sont des entrées de catalogue de premier ordre, aux côtés de `gemini-3.1-pro-preview`, `gemini-3.1-flash-lite` et `gemini-3-flash-preview`, toujours servis.
 
 ```php
 $agent = new Agent([
     'provider' => 'gemini',
-    'model'    => 'gemini-3.5-pro',
+    'model'    => 'gemini-4-hydrogen',
     'options'  => [
         'thinking'      => \SuperAgent\Thinking\ThinkingConfig::adaptive(),   // → thinkingLevel: HIGH
         'grounding'     => true,                                              // → tools[].googleSearch
@@ -1513,7 +1517,7 @@ $agent = new Agent([
 `Guardrails\LoopDetector` attrape déjà les répétitions hash-identiques (5 appels d'outil dupliqués, chants de 10 caractères, 8 lectures de fichier dans une fenêtre de 15 appels, …). Le nouveau `Guardrails\LlmLoopChecker` le complète avec une sonde Flash après le 30e tour — attrape les boucles *sémantiques* que les hashes ratent (le modèle paraphrase le même plan dix fois sans agir). Le prompt est le `LOOP_DETECTION_SYSTEM_PROMPT` verbatim de gemini-cli ; l'intervalle de vérification s'ajuste dynamiquement (5–15 tours).
 
 ```php
-$flash = new GeminiProvider(['model' => 'gemini-3.5-flash', 'api_key' => env('GEMINI_API_KEY')]);
+$flash = new GeminiProvider(['model' => 'gemini-3.8-flash', 'api_key' => env('GEMINI_API_KEY')]);
 $checker = new LlmLoopChecker($flash);
 foreach ($turns as $i => $turn) {
     if ($v = $checker->turnStarted($i, $conversationHistory, $originalPrompt)) {
@@ -1800,7 +1804,7 @@ N'importe quel cerveau principal peut appeler ceux-ci comme des outils normaux �
 
 **Autres familles d'outils natifs :**
 - Kimi — `KimiFileExtractTool`, `KimiBatchTool`, `KimiSwarmTool`, `KimiMediaUploadTool`
-- Qwen — `QwenLongFileTool` + feature `dashscope_cache_control`
+- Qwen — feature `dashscope_cache_control`
 - GLM — `glm_web_search`, `glm_web_reader`, `glm_ocr`, `glm_asr`
 - MiniMax — `minimax_tts`, `minimax_music`, `minimax_video`, `minimax_image`
 
@@ -1819,7 +1823,7 @@ system_prompt: |
   Tu révises des PRs avec un focus sur la correction et l'état caché.
 allowed_tools: [read, grep, glob]
 disallowed_tools: [write, edit, bash]
-model: claude-sonnet-4-5-20250929
+model: claude-sonnet-5-5
 ```
 
 ```markdown
@@ -1827,7 +1831,7 @@ model: claude-sonnet-4-5-20250929
 ---
 name: analyst
 extend: reviewer
-model: gpt-5
+model: gpt-6.3-astra
 ---
 Ton rôle est de faire émerger les risques architecturaux. Rends les conclusions en Markdown.
 ```
@@ -2148,7 +2152,7 @@ return [
     'providers' => [
         'anthropic'         => ['api_key' => env('ANTHROPIC_API_KEY')],
         'openai'            => ['api_key' => env('OPENAI_API_KEY')],
-        'openai-responses'  => ['api_key' => env('OPENAI_API_KEY'), 'model' => 'gpt-5'],
+        'openai-responses'  => ['api_key' => env('OPENAI_API_KEY'), 'model' => 'gpt-6.3-astra'],
         // ...
     ],
     'agent' => [

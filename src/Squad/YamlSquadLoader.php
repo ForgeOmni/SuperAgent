@@ -15,7 +15,7 @@ use Symfony\Component\Yaml\Yaml;
  *   description: "Claude writes, Codex reviews, loop until approved"
  *   tier_map:
  *     hard:   {provider: anthropic, model: claude-opus-4-7}
- *     expert: {provider: openai,    model: gpt-5.1-codex}
+ *     expert: {provider: openai,    model: gpt-6.3-astra}
  *   steps:
  *     - name: write
  *       prompt: "Implement {{task}}"

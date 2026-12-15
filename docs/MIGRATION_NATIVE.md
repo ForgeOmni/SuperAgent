@@ -10,7 +10,7 @@
 - $kimi = ProviderRegistry::create('openai', [
 -     'api_key'  => getenv('KIMI_API_KEY'),
 -     'base_url' => 'https://api.moonshot.ai',
--     'model'    => 'kimi-k2-6',
+-     'model'    => 'kimi-k3.1-pro',
 - ]);
 + $kimi = ProviderRegistry::create('kimi');
 ```
@@ -43,7 +43,7 @@ That's the whole migration. Everything else is bonus.
 **Env var**: `KIMI_API_KEY` (was whatever you'd pointed `OPENAI_API_KEY` at).
 Legacy alias `MOONSHOT_API_KEY` also recognised.
 
-**Model defaults**: `kimi-k2-6` (previously you had to hard-code).
+**Model defaults**: `kimi-k3.1-pro` (previously you had to hard-code).
 
 **New capabilities you can use**:
 - `kimi_file_extract` / `kimi_batch` / `kimi_swarm` tools.
@@ -73,7 +73,6 @@ or you need to pass through `$options` with the new shape
 - Four regions instead of one.
 - `enable_thinking` + `thinking_budget` pass-through.
 - `enable_code_interpreter`.
-- `qwen_long_file` tool for the 10M-token file-reference mode.
 - Full `SupportsThinking` integration with `ThinkingAdapter`.
 
 ### GLM (Z.AI / BigModel)
@@ -108,7 +107,7 @@ compat-mode default).
 
 **New capabilities**:
 - `minimax_tts` / `minimax_music` / `minimax_video` / `minimax_image` as tools.
-- `agent_teams` feature activates M2.7's native multi-agent mode.
+- `agent_teams` feature activates MiniMax's native multi-agent mode.
 
 ## CredentialPool — tag your keys
 

@@ -49,9 +49,9 @@ use SuperAgent\Traits\MuseSparkSurfaceTrait;
  *
  * ## Divergences from OpenAI's Responses API, handled here
  *
- *   - **`reasoning.effort` has no `none`** for Muse Spark and the dial
- *     floors at `minimal`; `max` is Standard-tier 1.3 only (see
- *     {@see MuseSparkSurfaceTrait::modelSupportsMaxEffort()}).
+ *   - **`reasoning.effort` has no `none`** on any Muse model and the dial
+ *     floors at `minimal`; `max` is clamped to `xhigh` on Spark 1.2 / 1.1
+ *     (see {@see MuseSparkSurfaceTrait::museEffortLevels()}).
  *   - **`reasoning.mode` / `reasoning.context`** are GPT-5.6 knobs the
  *     base class can emit; they are not part of Meta's surface and are
  *     stripped. `reasoning.summary` stays — Muse Spark streams reasoning
@@ -69,6 +69,9 @@ use SuperAgent\Traits\MuseSparkSurfaceTrait;
  *   - **Search grounding** is the server-side `{"type": "web_search"}`
  *     tool (billed per query, on top of tokens), exposed as
  *     `options['grounding']`.
+ *   - **Computer use** — Wonder and Ember's native computer-use tool,
+ *     exposed as `options['computer_use']` (true, or an array merged over
+ *     `{"type": "computer_use"}`); ignored on Spark.
  *   - **`background: true`** detaches the turn from the connection and
  *     cannot be combined with streaming. It therefore has its own entry
  *     point — {@see submitBackground()} and the rest of
@@ -113,6 +116,7 @@ class MetaResponsesProvider extends OpenAIResponsesProvider implements SupportsB
         'web_search_options',
         // GPT-5.6-only knobs the shared base can emit.
         'prompt_cache_options',
+        'prompt_cache_retention',
         'service_tier',
     ];
 
@@ -153,7 +157,7 @@ class MetaResponsesProvider extends OpenAIResponsesProvider implements SupportsB
     }
 
     /**
-     * Muse Spark's dial, not OpenAI's: no `none`, and `max` only where the
+     * The Muse dial, not OpenAI's: no `none`, and `max` only where the
      * model actually has it.
      */
     protected function normalizeEffortForModel(string $effort, string $model): string
@@ -196,6 +200,13 @@ class MetaResponsesProvider extends OpenAIResponsesProvider implements SupportsB
         unset($options['__background_submit']);
 
         $body = parent::buildRequestBody($messages, $tools, $systemPrompt, $options);
+
+        $model = (string) ($body['model'] ?? $this->model);
+        $computer = $this->museComputerUseTool($options, $model);
+        if ($computer !== null) {
+            $body['tools'] = array_merge($body['tools'] ?? [], [$computer]);
+            $body['tool_choice'] ??= $options['tool_choice'] ?? 'auto';
+        }
 
         // Search grounding — a server tool, merged alongside function tools.
         if (! empty($options['grounding']) || ! empty($options['web_search'])) {

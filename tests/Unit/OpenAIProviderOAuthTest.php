@@ -18,7 +18,7 @@ class OpenAIProviderOAuthTest extends TestCase
         $p = new OpenAIProvider([
             'auth_mode' => 'oauth',
             'access_token' => 'eyJ.JWT.ACCESS',
-            'model' => 'gpt-5',
+            'model' => 'gpt-6.3-astra',
         ]);
         $headers = $this->clientHeaders($p);
         $this->assertSame('Bearer eyJ.JWT.ACCESS', $headers['authorization']);

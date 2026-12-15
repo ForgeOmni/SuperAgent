@@ -54,10 +54,10 @@ class QwenNativeProviderTest extends TestCase
         $this->assertSame('qwen', $p->name());
     }
 
-    public function test_default_model_is_qwen3_6_max_preview(): void
+    public function test_default_model_is_qwen4_max(): void
     {
         $p = new QwenNativeProvider(['api_key' => 'k']);
-        $this->assertSame('qwen3.6-max-preview', $p->getModel());
+        $this->assertSame('qwen4-max', $p->getModel());
     }
 
     public function test_request_body_shape_is_dashscope_native(): void
@@ -70,7 +70,7 @@ class QwenNativeProviderTest extends TestCase
         $this->assertArrayHasKey('model', $body);
         $this->assertArrayHasKey('input', $body);
         $this->assertArrayHasKey('parameters', $body);
-        $this->assertSame('qwen3.6-max-preview', $body['model']);
+        $this->assertSame('qwen4-max', $body['model']);
         $this->assertArrayHasKey('messages', $body['input']);
         $this->assertArrayNotHasKey('messages', $body);  // NOT at top level
         // Role can be the Role enum (from UserMessage) or string (from system
@@ -114,6 +114,50 @@ class QwenNativeProviderTest extends TestCase
         $body = $this->buildBody($p, [new UserMessage('hi')], [], null, []);
         $this->assertArrayNotHasKey('enable_thinking', $body['parameters']);
         $this->assertArrayNotHasKey('enable_code_interpreter', $body['parameters']);
+    }
+
+    public function test_effort_and_preserve_thinking_parameters(): void
+    {
+        $p = new QwenNativeProvider(['api_key' => 'k']);
+        $body = $this->buildBody($p, [new UserMessage('hi')], [], null, [
+            'reasoning_effort' => 'max',
+            'preserve_thinking' => true,
+        ]);
+        $this->assertTrue($body['parameters']['enable_thinking']);
+        $this->assertSame('xhigh', $body['parameters']['reasoning_effort']);
+        $this->assertTrue($body['parameters']['preserve_thinking']);
+
+        $off = $this->buildBody($p, [new UserMessage('hi')], [], null, ['reasoning_effort' => 'off']);
+        $this->assertFalse($off['parameters']['enable_thinking']);
+        $this->assertArrayNotHasKey('reasoning_effort', $off['parameters']);
+    }
+
+    public function test_qwen4_replays_reasoning_content(): void
+    {
+        $assistant = new \SuperAgent\Messages\AssistantMessage();
+        $assistant->content = [
+            \SuperAgent\Messages\ContentBlock::thinking('step 1'),
+            \SuperAgent\Messages\ContentBlock::toolUse('c1', 'search', ['q' => 'x']),
+        ];
+        $p = new QwenNativeProvider(['api_key' => 'k']);
+        $wire = $p->formatMessages([new UserMessage('hi'), $assistant]);
+        $this->assertSame('step 1', $wire[1]['reasoning_content']);
+
+        $old = new QwenNativeProvider(['api_key' => 'k', 'model' => 'qwen3.7-max']);
+        $this->assertArrayNotHasKey('reasoning_content', $old->formatMessages([new UserMessage('hi'), $assistant])[1]);
+    }
+
+    public function test_stream_parser_builds_assistant_message(): void
+    {
+        $sse = 'data:' . json_encode(['output' => ['choices' => [['message' => ['content' => 'hi there'], 'finish_reason' => 'stop']]],
+            'usage' => ['input_tokens' => 5, 'output_tokens' => 2]]) . "\n";
+        $p = new QwenNativeProvider(['api_key' => 'k']);
+        $m = new \ReflectionMethod($p, 'parseSSEStream');
+        $msg = $m->invoke($p, \GuzzleHttp\Psr7\Utils::streamFor($sse), null)->current();
+
+        $this->assertSame('hi there', $msg->text());
+        $this->assertSame(5, $msg->usage->inputTokens);
+        $this->assertSame(\SuperAgent\Enums\StopReason::EndTurn, $msg->stopReason);
     }
 
     private function buildBody(

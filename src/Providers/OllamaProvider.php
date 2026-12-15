@@ -16,8 +16,21 @@ use SuperAgent\Messages\Usage;
 use SuperAgent\StreamingHandler;
 use SuperAgent\Tools\Tool;
 
+/**
+ * Ollama — local `/api/chat` (newline-delimited JSON streaming).
+ *
+ * Default model `gemma4` (`gemma4:e4b`); the catalog's `ollama` block lists
+ * the current library models (qwen3.8, qwen4, gemma4, gpt-oss, …) and their
+ * capabilities. Tool-capable catalog models use Ollama's native `tools`
+ * field and stream back `message.tool_calls`; models the catalog does not
+ * list fall back to a JSON-prompt tool emulation unless `native_tools` is
+ * set. `think` (bool, or low|medium|high for gpt-oss) is passed through and
+ * the reply's `message.thinking` becomes a thinking block.
+ */
 class OllamaProvider implements LLMProvider
 {
+    public const DEFAULT_MODEL = 'gemma4';
+
     protected Client $client;
     protected string $model;
     protected int $maxTokens;
@@ -32,7 +45,7 @@ class OllamaProvider implements LLMProvider
         // Without it, absolute paths like 'api/chat' would replace the entire path component
         // of base_uri, silently dropping any custom path prefix.
         $baseUrl = rtrim($config['base_url'] ?? 'http://localhost:11434', '/') . '/';
-        $this->model = $config['model'] ?? 'llama2';
+        $this->model = $config['model'] ?? self::DEFAULT_MODEL;
         $this->maxTokens = $config['max_tokens'] ?? 2048;
         $this->maxRetries = $config['max_retries'] ?? 3;
         $this->temperature = $config['temperature'] ?? 0.7;
@@ -57,21 +70,27 @@ class OllamaProvider implements LLMProvider
         ?string $systemPrompt = null,
         array $options = [],
     ): Generator {
+        $model = (string) ($options['model'] ?? $this->model);
+
         // Check if model is available
-        if (!$this->isModelAvailable($options['model'] ?? $this->model)) {
+        if (!$this->isModelAvailable($model)) {
             throw new ProviderException(
-                "Model '{$this->model}' is not available. Please pull it first with: ollama pull {$this->model}",
+                "Model '{$model}' is not available. Please pull it first with: ollama pull {$model}",
                 'ollama'
             );
         }
 
-        // Ollama doesn't support tool calls natively yet
-        if (!empty($tools)) {
+        // Models the catalog does not mark tool-capable get the JSON-prompt
+        // emulation; `native_tools` forces the native path.
+        if (!empty($tools) && !($options['native_tools'] ?? $this->supportsNativeTools($model))) {
             yield from $this->chatWithToolEmulation($messages, $tools, $systemPrompt, $options);
             return;
         }
 
         $body = $this->buildRequestBody($messages, $systemPrompt, $options);
+        if (!empty($tools)) {
+            $body['tools'] = $this->convertTools($tools);
+        }
 
         $attempt = 0;
         while (true) {
@@ -146,6 +165,11 @@ class OllamaProvider implements LLMProvider
             $body['format'] = $options['format'];
         }
 
+        // Thinking models: `think` is a bool, or low|medium|high on gpt-oss.
+        if (isset($options['think'])) {
+            $body['think'] = $options['think'];
+        }
+
         if ($this->keepAlive) {
             $body['keep_alive'] = '5m';
         }
@@ -183,40 +207,28 @@ class OllamaProvider implements LLMProvider
     protected function parseJsonStream($stream, ?StreamingHandler $handler = null): Generator
     {
         $messageContent = '';
+        $thinking = '';
+        $toolCalls = [];
         $totalPromptTokens = 0;
         $totalCompletionTokens = 0;
+        $doneReason = null;
         $done = false;
+        $buffer = '';
 
         while (!$stream->eof()) {
-            $line = $stream->read(8192);
-            if (empty($line)) continue;
+            $buffer .= $stream->read(8192);
 
-            // Ollama sends newline-delimited JSON
-            $chunks = explode("\n", $line);
-            
-            foreach ($chunks as $chunk) {
-                if (empty(trim($chunk))) continue;
+            // Ollama sends newline-delimited JSON; keep a partial line for
+            // the next read.
+            while (($pos = strpos($buffer, "\n")) !== false) {
+                $chunk = substr($buffer, 0, $pos);
+                $buffer = substr($buffer, $pos + 1);
+                if (trim($chunk) === '') continue;
 
                 $json = json_decode($chunk, true);
                 if (!$json) continue;
 
-                // Handle message content
-                if (isset($json['message']['content'])) {
-                    $content = $json['message']['content'];
-                    $messageContent .= $content;
-                    $handler?->onText($content);
-                }
-
-                // Track token usage
-                if (isset($json['prompt_eval_count'])) {
-                    $totalPromptTokens = $json['prompt_eval_count'];
-                }
-                if (isset($json['eval_count'])) {
-                    $totalCompletionTokens = $json['eval_count'];
-                }
-
-                // Check if done
-                if (isset($json['done']) && $json['done']) {
+                if ($this->consumeChunk($json, $messageContent, $thinking, $toolCalls, $totalPromptTokens, $totalCompletionTokens, $doneReason, $handler)) {
                     $done = true;
                     break;
                 }
@@ -225,17 +237,90 @@ class OllamaProvider implements LLMProvider
             if ($done) break;
         }
 
-        $usage = new Usage($totalPromptTokens, $totalCompletionTokens);
+        if (!$done && trim($buffer) !== '') {
+            $json = json_decode($buffer, true);
+            if (is_array($json)) {
+                $this->consumeChunk($json, $messageContent, $thinking, $toolCalls, $totalPromptTokens, $totalCompletionTokens, $doneReason, $handler);
+            }
+        }
 
-        yield new AssistantMessage(
-            content: [new ContentBlock('text', $messageContent)],
-            usage: $usage,
-            stopReason: StopReason::EndTurn,
-        );
+        $content = [];
+        if ($thinking !== '') {
+            $content[] = ContentBlock::thinking($thinking);
+        }
+        if ($messageContent !== '' || $toolCalls === []) {
+            $content[] = new ContentBlock('text', $messageContent);
+        }
+        foreach ($toolCalls as $call) {
+            $content[] = $call;
+        }
+
+        $stopReason = match (true) {
+            $toolCalls !== [] => StopReason::ToolUse,
+            $doneReason === 'length' => StopReason::MaxTokens,
+            default => StopReason::EndTurn,
+        };
+
+        yield self::assistantMessage($content, new Usage($totalPromptTokens, $totalCompletionTokens), $stopReason);
     }
 
     /**
-     * Emulate tool calling for Ollama models that don't support it natively.
+     * Fold one NDJSON chunk into the running message. Returns true on the
+     * final (`done`) chunk.
+     *
+     * @param array<string, mixed> $json
+     * @param list<ContentBlock>   $toolCalls
+     */
+    private function consumeChunk(
+        array $json,
+        string &$messageContent,
+        string &$thinking,
+        array &$toolCalls,
+        int &$promptTokens,
+        int &$completionTokens,
+        ?string &$doneReason,
+        ?StreamingHandler $handler,
+    ): bool {
+        $message = $json['message'] ?? [];
+
+        if (isset($message['thinking']) && $message['thinking'] !== '') {
+            $thinking .= $message['thinking'];
+        }
+
+        if (isset($message['content']) && $message['content'] !== '') {
+            $messageContent .= $message['content'];
+            $handler?->onText($message['content']);
+        }
+
+        foreach ($message['tool_calls'] ?? [] as $call) {
+            $fn = $call['function'] ?? [];
+            $args = $fn['arguments'] ?? [];
+            if (is_string($args)) {
+                $args = json_decode($args, true) ?? [];
+            }
+            $id = (string) ($call['id'] ?? uniqid('tool_'));
+            $name = (string) ($fn['name'] ?? '');
+            $toolCalls[] = ContentBlock::toolUse($id, $name, is_array($args) ? $args : []);
+            $handler?->onToolUse($id, $name, is_array($args) ? $args : []);
+        }
+
+        if (isset($json['prompt_eval_count'])) {
+            $promptTokens = (int) $json['prompt_eval_count'];
+        }
+        if (isset($json['eval_count'])) {
+            $completionTokens = (int) $json['eval_count'];
+        }
+
+        if (!empty($json['done'])) {
+            $doneReason = isset($json['done_reason']) ? (string) $json['done_reason'] : null;
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Emulate tool calling for models the catalog does not mark
+     * tool-capable (custom / unlisted tags).
      */
     protected function chatWithToolEmulation(
         array $messages,
@@ -334,19 +419,13 @@ class OllamaProvider implements LLMProvider
                 )
             ];
             
-            yield new AssistantMessage(
-                content: $content,
-                stopReason: StopReason::ToolUse,
-            );
+            yield self::assistantMessage($content, null, StopReason::ToolUse);
         } else {
             // Regular text response
             $text = $parsed['response'] ?? $fullResponse;
             $handler?->onText($text);
             
-            yield new AssistantMessage(
-                content: [new ContentBlock('text', $text)],
-                stopReason: StopReason::EndTurn,
-            );
+            yield self::assistantMessage([new ContentBlock('text', $text)], null, StopReason::EndTurn);
         }
     }
 
@@ -450,35 +529,63 @@ class OllamaProvider implements LLMProvider
     }
 
     /**
-     * Get supported models for this provider.
+     * Library models the catalog lists for Ollama (pull tags like `:27b`
+     * are accepted on top of these base names).
+     *
+     * @return list<string>
      */
     public function getSupportedModels(): array
     {
-        return [
-            // Popular open models
-            'llama2',
-            'llama2:7b',
-            'llama2:13b',
-            'llama2:70b',
-            'llama3',
-            'llama3:8b',
-            'llama3:70b',
-            'mistral',
-            'mixtral',
-            'codellama',
-            'deepseek-coder',
-            'phi',
-            'orca-mini',
-            'vicuna',
-            'wizard-vicuna-uncensored',
-            'neural-chat',
-            'starling-lm',
-            'nous-hermes2',
-            'openhermes',
-            'zephyr',
-            'qwen',
-            'yi',
-        ];
+        return array_values(array_map(
+            static fn (array $entry) => (string) $entry['id'],
+            ModelCatalog::modelsFor('ollama'),
+        ));
+    }
+
+    /**
+     * Catalog capabilities for an Ollama tag (`qwen3.8:27b` → `qwen3.8`).
+     * Looked up in the `ollama` block only — the base names collide with
+     * hosted-model aliases (`qwen3.8`, `deepseek-r1`).
+     *
+     * @return array<string, mixed>
+     */
+    public static function catalogCapabilities(string $model): array
+    {
+        $base = strtolower(explode(':', $model, 2)[0]);
+        foreach (ModelCatalog::modelsFor('ollama') as $entry) {
+            if (strtolower((string) ($entry['id'] ?? '')) === $base) {
+                return is_array($entry['capabilities'] ?? null) ? $entry['capabilities'] : [];
+            }
+        }
+        return [];
+    }
+
+    protected function supportsNativeTools(string $model): bool
+    {
+        return (bool) (self::catalogCapabilities($model)['tools'] ?? false);
+    }
+
+    /**
+     * Native `tools` entries (OpenAI function shape).
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function convertTools(array $tools): array
+    {
+        $out = [];
+        foreach ($tools as $tool) {
+            if ($tool instanceof \SuperAgent\Contracts\ToolInterface) {
+                $out[] = [
+                    'type' => 'function',
+                    'function' => [
+                        'name' => $tool->name(),
+                        'description' => $tool->description(),
+                        'parameters' => $tool->inputSchema(),
+                    ],
+                ];
+            }
+        }
+        return $out;
     }
 
     public function name(): string
@@ -494,7 +601,18 @@ class OllamaProvider implements LLMProvider
 
     public function formatTools(array $tools): array
     {
-        // Ollama doesn't have native tool support yet
-        return [];
+        return $this->convertTools($tools);
+    }
+
+    /**
+     * @param list<ContentBlock> $content
+     */
+    private static function assistantMessage(array $content, ?Usage $usage, StopReason $stopReason): AssistantMessage
+    {
+        $message = new AssistantMessage();
+        $message->content = $content;
+        $message->usage = $usage;
+        $message->stopReason = $stopReason;
+        return $message;
     }
 }

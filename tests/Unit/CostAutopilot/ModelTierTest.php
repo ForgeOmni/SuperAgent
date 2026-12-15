@@ -46,8 +46,8 @@ class ModelTierTest extends TestCase
         $tiers = ModelTier::openaiTiers();
 
         $this->assertCount(3, $tiers);
-        $this->assertSame('gpt4o', $tiers[0]->name);
-        $this->assertSame('gpt4o-mini', $tiers[1]->name);
-        $this->assertSame('gpt35', $tiers[2]->name);
+        $this->assertSame('astra', $tiers[0]->name);
+        $this->assertSame('sol', $tiers[1]->name);
+        $this->assertSame('luna', $tiers[2]->name);
     }
 }

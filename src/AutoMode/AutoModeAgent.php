@@ -50,7 +50,7 @@ class AutoModeAgent
         $this->config = array_merge([
             'auto_mode' => true,
             'provider' => 'anthropic',
-            'model' => 'claude-3-opus-20240229',
+            'model' => 'claude-opus-5-5',
             'analyzer_config' => [],
             'multi_agent_config' => [
                 'max_agents' => 10,

@@ -132,6 +132,22 @@ class MessageSerializerTest extends TestCase
         $this->assertSame('thinking', $restored->content[0]->type);
     }
 
+    public function test_roundtrip_keeps_thinking_signature_and_redacted_blocks(): void
+    {
+        $msg = new AssistantMessage();
+        $msg->content = [
+            ContentBlock::thinking('', 'sig-abc'),
+            ContentBlock::redactedThinking('opaque'),
+            ContentBlock::text('Answer'),
+        ];
+
+        $restored = MessageSerializer::deserialize(MessageSerializer::serialize($msg));
+
+        $this->assertSame('sig-abc', $restored->content[0]->signature);
+        $this->assertSame('redacted_thinking', $restored->content[1]->type);
+        $this->assertSame('opaque', $restored->content[1]->data);
+    }
+
     public function test_unknown_class_throws(): void
     {
         $this->expectException(\InvalidArgumentException::class);

@@ -61,11 +61,11 @@ use SuperAgent\Pipeline\StepStatus;
  *           parallel:
  *             - name: claude-review
  *               agent: reviewer
- *               model: claude-sonnet-4-20250514
+ *               model: claude-sonnet-5-5
  *               prompt: "Review for logic bugs"
  *             - name: gpt-review
  *               agent: reviewer
- *               model: gpt-4o
+ *               model: gpt-6.3-astra
  *               prompt: "Review for security issues"
  *         - name: fix
  *           agent: code-writer

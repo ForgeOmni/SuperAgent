@@ -238,21 +238,7 @@ class MetricsCollector
      */
     private function estimateLLMCost(string $model, int $inputTokens, int $outputTokens): float
     {
-        // Pricing per 1M tokens (example rates)
-        $pricing = [
-            'claude-3-opus' => ['input' => 15.0, 'output' => 75.0],
-            'claude-3-sonnet' => ['input' => 3.0, 'output' => 15.0],
-            'claude-3-haiku' => ['input' => 0.25, 'output' => 1.25],
-            'gpt-4' => ['input' => 30.0, 'output' => 60.0],
-            'gpt-3.5-turbo' => ['input' => 0.5, 'output' => 1.5],
-        ];
-
-        $modelPricing = $pricing[$model] ?? ['input' => 0, 'output' => 0];
-
-        $inputCost = ($inputTokens / 1_000_000) * $modelPricing['input'];
-        $outputCost = ($outputTokens / 1_000_000) * $modelPricing['output'];
-
-        return $inputCost + $outputCost;
+        return \SuperAgent\CostCalculator::calculate($model, new \SuperAgent\Messages\Usage($inputTokens, $outputTokens));
     }
 
     /**

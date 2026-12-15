@@ -7,18 +7,11 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Exception\GuzzleException;
 use SuperAgent\Contracts\LLMProvider;
-use SuperAgent\Enums\StopReason;
 use SuperAgent\Exceptions\ProviderException;
-use SuperAgent\Messages\AssistantMessage;
-use SuperAgent\Messages\ContentBlock;
-use SuperAgent\Messages\Message;
-use SuperAgent\Messages\Usage;
 use SuperAgent\StreamingHandler;
 use SuperAgent\Prompt\SystemPromptBuilder;
 use SuperAgent\Providers\Capabilities\SupportsReasoningEffort;
 use SuperAgent\Providers\Capabilities\SupportsThinking;
-use SuperAgent\Thinking\ThinkingConfig;
-use SuperAgent\Tools\Tool;
 
 /**
  * Anthropic Messages API client.
@@ -35,19 +28,33 @@ use SuperAgent\Tools\Tool;
  *   - Self-hosted Anthropic gateways / proxies.
  *   - Bedrock / Vertex Anthropic models go through their own providers
  *     (BedrockProvider) — this base_url override is for direct-HTTP gateways.
+ *
+ * Per-model request rules (forced tool_choice, sampling params, prefill,
+ * thinking modes, effort, fast mode, computer-use version) live in
+ * ClaudeModelRules. Request options beyond the basics:
+ *
+ *   - `thinking` (ThinkingConfig), `thinking_budget_tokens`,
+ *     `thinking_display` (summarized | omitted | updates),
+ *     `thinking_block_binding` (e.g. `drop_block`), `reasoning_effort`;
+ *   - `speed` => 'fast' on models with fast mode (Opus 5.5, Fable 5.2;
+ *     Opus 5 as a preview), dropped elsewhere;
+ *   - `computer_use` => true | ['configs' => ..., 'display_width_px' => ...]
+ *     adds the computer tool in the version the model accepts;
+ *   - `betas` => extra `anthropic-beta` flags.
+ *
+ * Responses keep signed `thinking` / `redacted_thinking` blocks for replay;
+ * a `refusal` stop carries `stop_details` in the message metadata.
  */
 class AnthropicProvider implements LLMProvider, SupportsThinking, SupportsReasoningEffort
 {
     public function thinkingRequestFragment(int $budgetTokens): array
     {
-        // Adaptive-only models (Opus 5, Opus 4.6/4.7/4.8, Sonnet 5/4.6, Fable 5)
-        // take `{type: adaptive}` and 400 on an explicit `budget_tokens`; older
-        // models take a fixed token budget.
-        if (ThinkingConfig::modelSupportsAdaptiveThinking($this->model)) {
+        // The adaptive generation (Opus / Sonnet 4.6+, Haiku 5.5+, Fable) takes
+        // `{type: adaptive}` and 400s on `budget_tokens`; Haiku 4.5 takes a budget.
+        if (ClaudeModelRules::supportsAdaptiveThinking($this->model)) {
             return ['thinking' => ['type' => 'adaptive']];
         }
 
-        // Anthropic extended thinking: explicit budget in tokens.
         return ['thinking' => [
             'type' => 'enabled',
             'budget_tokens' => max(1, $budgetTokens),
@@ -56,101 +63,16 @@ class AnthropicProvider implements LLMProvider, SupportsThinking, SupportsReason
 
     /**
      * Anthropic's GA effort dial → `output_config.effort` ∈
-     * low | medium | high | xhigh | max. Supported on Fable 5, Opus 4.5+, and
-     * Sonnet 4.6; emitted only for those models so a stray `reasoning_effort`
-     * on an unsupported model (Haiku, older Sonnet) never 400s the request.
-     * "off"/unknown yield [] — there is no effort-off on Anthropic (thinking is
-     * controlled separately, and is always on for Fable 5).
+     * low | medium | high | xhigh | max, emitted only for models that have
+     * it (ClaudeModelRules::supportsEffort) so a stray `reasoning_effort`
+     * never 400s. "off"/unknown yield [] — there is no effort-off (thinking
+     * is controlled separately, and is always on for Fable and Opus 5.5).
      *
      * @return array<string, mixed>
      */
     public function reasoningEffortFragment(string $effort): array
     {
-        if (! self::modelSupportsEffort($this->model)) {
-            return [];
-        }
-
-        $level = match (strtolower(trim($effort))) {
-            'low', 'minimal' => 'low',
-            'medium', 'mid' => 'medium',
-            'high' => 'high',
-            'xhigh' => 'xhigh',
-            'max', 'highest' => 'max',
-            default => null,
-        };
-
-        return $level === null ? [] : ['output_config' => ['effort' => $level]];
-    }
-
-    /**
-     * Models that accept the `output_config.effort` dial (GA, no beta header):
-     * Fable 5, Opus 5, Opus 4.5 / 4.6 / 4.7 / 4.8, Sonnet 5 and Sonnet 4.6.
-     */
-    protected static function modelSupportsEffort(string $model): bool
-    {
-        $model = strtolower($model);
-        foreach (['claude-fable', 'fable-5', 'claude-opus-5', 'opus-5', 'claude-sonnet-5', 'sonnet-5', 'opus-4-5', 'opus-4-6', 'opus-4-7', 'opus-4-8', 'sonnet-4-6'] as $needle) {
-            if (str_contains($model, $needle)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * The Claude 5 generation (Fable 5, Opus 5, Sonnet 5) and the Opus 4.7 / 4.8
-     * family reject `temperature`, `top_p`, and `top_k` with a 400 (sampling params
-     * were removed). Prefill and thinking `budget_tokens` are handled via
-     * ThinkingConfig::modelSupportsAdaptiveThinking().
-     */
-    /**
-     * Models that removed forced tool use: `tool_choice` of type `any` or
-     * `tool` returns 400 (`tool_choice: type "tool" and "any" are not
-     * supported for this model.`). Fable 5.1 and Mythos 5.1 — Fable 5 and
-     * the Opus / Sonnet families still accept it.
-     */
-    protected static function modelRejectsForcedToolChoice(string $model): bool
-    {
-        $model = strtolower($model);
-        foreach (['fable-5-1', 'fable-5.1', 'mythos-5-1', 'mythos-5.1'] as $needle) {
-            if (str_contains($model, $needle)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Downgrade a forced `tool_choice` to `auto` on models that reject it.
-     * Callers who relied on forcing a call should pair `auto` with an
-     * explicit instruction naming the tool, or use structured outputs.
-     *
-     * @param  array<string, mixed> $choice
-     * @return array<string, mixed>
-     */
-    protected static function normalizeToolChoice(array $choice, string $model): array
-    {
-        $type = strtolower((string) ($choice['type'] ?? ''));
-        if (in_array($type, ['any', 'tool'], true)
-            && self::modelRejectsForcedToolChoice($model)) {
-            return ['type' => 'auto'];
-        }
-
-        return $choice;
-    }
-
-    protected static function modelRejectsSamplingParams(string $model): bool
-    {
-        $model = strtolower($model);
-        foreach (['claude-fable', 'fable-5', 'claude-opus-5', 'opus-5', 'claude-sonnet-5', 'sonnet-5', 'opus-4-7', 'opus-4-8'] as $needle) {
-            if (str_contains($model, $needle)) {
-                return true;
-            }
-        }
-
-        return false;
+        return ClaudeModelRules::effortFragment($this->model, $effort);
     }
 
     protected Client $client;
@@ -164,6 +86,9 @@ class AnthropicProvider implements LLMProvider, SupportsThinking, SupportsReason
     protected int $maxRetries;
 
     protected bool $oauth = false;
+
+    /** @var list<string> beta flags sent on every request (OAuth, `anthropic_beta` config) */
+    protected array $configuredBetas = [];
 
     /**
      * Anthropic's OAuth endpoint rejects requests whose system prompt does not
@@ -196,15 +121,15 @@ class AnthropicProvider implements LLMProvider, SupportsThinking, SupportsReason
         // 'https://host/prefix/' + 'v1/messages' => 'https://host/prefix/v1/messages'.
         $baseUrl = rtrim($config['base_url'] ?? 'https://api.anthropic.com', '/') . '/';
         $this->apiVersion = $config['api_version'] ?? '2023-06-01';
-        $this->model = $config['model'] ?? 'claude-opus-5';
+        $this->model = $config['model'] ?? 'claude-opus-5-5';
         $this->maxTokens = $config['max_tokens'] ?? 8192;
         $this->maxRetries = $config['max_retries'] ?? 3;
 
-        // Claude Code OAuth tokens only authorize subscription-era models. Rewrite
-        // legacy model ids (e.g. claude-3-5-sonnet-20241022) that the API will
-        // reject with a confusing 429 "rate_limit_error".
+        // Claude Code OAuth tokens only authorize current models. Rewrite
+        // retired ids (claude-3-*, claude-2*, claude-instant*) that the API
+        // rejects with a confusing 429 "rate_limit_error".
         if ($authMode === 'oauth' && $this->isLegacyModel($this->model)) {
-            $this->model = 'claude-opus-5';
+            $this->model = 'claude-opus-5-5';
         }
 
         $headers = [
@@ -218,6 +143,12 @@ class AnthropicProvider implements LLMProvider, SupportsThinking, SupportsReason
             $headers['anthropic-beta'] = $config['anthropic_beta'] ?? 'oauth-2025-04-20';
         } else {
             $headers['x-api-key'] = $apiKey;
+            if (! empty($config['anthropic_beta'])) {
+                $headers['anthropic-beta'] = $config['anthropic_beta'];
+            }
+        }
+        if (isset($headers['anthropic-beta'])) {
+            $this->configuredBetas = self::splitBetas($headers['anthropic-beta']);
         }
 
         $this->client = new Client([
@@ -238,13 +169,16 @@ class AnthropicProvider implements LLMProvider, SupportsThinking, SupportsReason
     ): Generator {
         $body = $this->buildRequestBody($messages, $tools, $systemPrompt, $options);
 
+        $request = ['json' => $body, 'stream' => true];
+        $betas = $this->betasFor($body, $options);
+        if ($betas !== []) {
+            $request['headers'] = ['anthropic-beta' => implode(',', $betas)];
+        }
+
         $attempt = 0;
         while (true) {
             try {
-                $response = $this->client->post('v1/messages', [
-                    'json' => $body,
-                    'stream' => true,
-                ]);
+                $response = $this->client->post('v1/messages', $request);
                 break;
             } catch (ClientException $e) {
                 $status = $e->getResponse()->getStatusCode();
@@ -286,13 +220,8 @@ class AnthropicProvider implements LLMProvider, SupportsThinking, SupportsReason
 
     public function formatTools(array $tools): array
     {
-        return array_map(function (Tool $t) {
-            $def = $t->toDefinition();
-            // Anthropic API does not accept extra fields like 'category'
-            unset($def['category']);
-
-            return $def;
-        }, $tools);
+        // Anthropic API does not accept extra fields like 'category'.
+        return ClaudeModelRules::formatTools($tools);
     }
 
     public function getModel(): string
@@ -418,82 +347,55 @@ class AnthropicProvider implements LLMProvider, SupportsThinking, SupportsReason
         }
 
         if (! empty($tools)) {
+            // `tool_choice` (only when the caller asked for one) is applied by
+            // shapeRequest, which downgrades a forced choice to `auto` on the
+            // models that reject it.
             $body['tools'] = $this->formatTools($tools);
-
-            // `tool_choice` is only sent when the caller asked for one.
-            // Fable 5.1 / Mythos 5.1 removed forced tool use — `any` and
-            // `tool` return a 400 there (on count_tokens and Batches too),
-            // so a forced choice is downgraded to `auto` rather than
-            // failing the request. `none` is unaffected.
-            if (isset($options['tool_choice']) && is_array($options['tool_choice'])) {
-                $body['tool_choice'] = self::normalizeToolChoice(
-                    $options['tool_choice'],
-                    (string) ($body['model']),
-                );
-            }
         }
 
-        $model = $body['model'];
+        return ClaudeModelRules::shapeRequest(
+            $body,
+            (string) $body['model'],
+            $options,
+            ClaudeModelRules::PLATFORM_ANTHROPIC,
+            $this->apiVersion,
+            // Subclasses (QwenAnthropicProvider) map their own effort dial.
+            fn (string $effort): array => $this->reasoningEffortFragment($effort),
+        );
+    }
 
-        // Pass through extra options (temperature, top_p, etc.). Fable 5 /
-        // Opus 4.7 / 4.8 reject the sampling params with a 400, so drop them
-        // for those models (steer via prompting / output_config.effort instead).
-        $passthrough = ['stop_sequences', 'metadata'];
-        if (! self::modelRejectsSamplingParams($model)) {
-            array_unshift($passthrough, 'temperature', 'top_p', 'top_k');
+    /**
+     * Beta flags for one request: the configured ones (OAuth), the ones the
+     * shaped body needs (thinking display updates, block binding, Opus 5
+     * fast-mode preview, legacy computer-use tools) and `$options['betas']`.
+     *
+     * @param  array<string, mixed> $body
+     * @param  array<string, mixed> $options
+     * @return list<string>
+     */
+    protected function betasFor(array $body, array $options): array
+    {
+        $extra = $options['betas'] ?? [];
+        if (is_string($extra)) {
+            $extra = self::splitBetas($extra);
         }
-        foreach ($passthrough as $key) {
-            if (isset($options[$key])) {
-                $body[$key] = $options[$key];
-            }
-        }
-
-        // Response prefill: inject partial assistant message to guide output.
-        // The 4.6+ family and Fable 5 reject a trailing assistant prefill (400),
-        // so skip it on those models.
-        if (isset($options['assistant_prefill'])
-            && is_string($options['assistant_prefill'])
-            && ! ThinkingConfig::modelSupportsAdaptiveThinking($model)) {
-            $body['messages'][] = [
-                'role' => 'assistant',
-                'content' => $options['assistant_prefill'],
-            ];
-        }
-
-        // Extended thinking support
-        $thinkingConfig = $options['thinking'] ?? null;
-        if ($thinkingConfig instanceof ThinkingConfig) {
-            $thinkingParam = $thinkingConfig->toApiParameter($body['model']);
-            if ($thinkingParam !== null) {
-                $body['thinking'] = $thinkingParam;
-                // When thinking is enabled, temperature must not be set (API requirement)
-                unset($body['temperature']);
-            }
-        } elseif (isset($options['thinking_budget_tokens']) && (int) $options['thinking_budget_tokens'] > 0) {
-            // Shorthand: pass thinking_budget_tokens directly.
-            if (ThinkingConfig::modelSupportsAdaptiveThinking($model)) {
-                // Adaptive-only models can't take an explicit budget (400) —
-                // enable thinking adaptively and let the server manage depth.
-                $body['thinking'] = ['type' => 'adaptive'];
-                unset($body['temperature']);
-            } elseif (ThinkingConfig::modelSupportsThinking($model)) {
-                $body['thinking'] = [
-                    'type' => 'enabled',
-                    'budget_tokens' => (int) $options['thinking_budget_tokens'],
-                ];
-                unset($body['temperature']);
-            }
+        $required = ClaudeModelRules::betasForBody($body, (string) ($body['model'] ?? $this->model));
+        if ($required === [] && $extra === []) {
+            // Nothing beyond the client default headers.
+            return [];
         }
 
-        // Reasoning-effort dial → Anthropic `output_config.effort` (Fable 5,
-        // Opus 4.5+, Sonnet 4.6). Merged after thinking so both can coexist.
-        if (isset($options['reasoning_effort']) && is_string($options['reasoning_effort'])) {
-            foreach ($this->reasoningEffortFragment($options['reasoning_effort']) as $k => $v) {
-                $body[$k] = $v;
-            }
-        }
+        return array_values(array_unique(array_merge(
+            $this->configuredBetas,
+            $required,
+            is_array($extra) ? array_map('strval', $extra) : [],
+        )));
+    }
 
-        return $body;
+    /** @return list<string> */
+    private static function splitBetas(string $header): array
+    {
+        return array_values(array_filter(array_map('trim', explode(',', $header)), static fn ($b) => $b !== ''));
     }
 
     /**
@@ -501,16 +403,7 @@ class AnthropicProvider implements LLMProvider, SupportsThinking, SupportsReason
      */
     protected function parseSSEStream($stream, ?StreamingHandler $handler = null): Generator
     {
-        $message = new AssistantMessage();
-        $currentBlockIndex = -1;
-        $currentBlockType = null;
-        $currentText = '';
-        $currentToolJson = '';
-        $currentToolId = null;
-        $currentToolName = null;
-        $inputTokens = 0;
-        $outputTokens = 0;
-
+        $accumulator = new ClaudeStreamAccumulator($this->name(), $handler);
         $buffer = '';
 
         while (! $stream->eof()) {
@@ -521,11 +414,7 @@ class AnthropicProvider implements LLMProvider, SupportsThinking, SupportsReason
             foreach ($lines as $line) {
                 $line = trim($line);
 
-                if ($line === '' || str_starts_with($line, ':')) {
-                    continue;
-                }
-
-                if (! str_starts_with($line, 'data: ')) {
+                if ($line === '' || str_starts_with($line, ':') || ! str_starts_with($line, 'data: ')) {
                     continue;
                 }
 
@@ -535,91 +424,16 @@ class AnthropicProvider implements LLMProvider, SupportsThinking, SupportsReason
                 }
 
                 $event = json_decode($data, true);
-                if ($event === null) {
+                if (! is_array($event)) {
                     continue;
                 }
 
                 $handler?->emitRawEvent($event['type'] ?? '', $event);
-
-                switch ($event['type'] ?? '') {
-                    case 'message_start':
-                        $inputTokens = $event['message']['usage']['input_tokens'] ?? 0;
-                        break;
-
-                    case 'content_block_start':
-                        $currentBlockIndex = $event['index'] ?? $currentBlockIndex + 1;
-                        $block = $event['content_block'] ?? [];
-                        $currentBlockType = $block['type'] ?? 'text';
-                        if ($currentBlockType === 'tool_use') {
-                            $currentToolId = $block['id'] ?? null;
-                            $currentToolName = $block['name'] ?? null;
-                            $currentToolJson = '';
-                        } else {
-                            $currentText = $block['text'] ?? $block['thinking'] ?? '';
-                        }
-                        break;
-
-                    case 'content_block_delta':
-                        $delta = $event['delta'] ?? [];
-                        if (($delta['type'] ?? '') === 'text_delta') {
-                            $chunk = $delta['text'] ?? '';
-                            $currentText .= $chunk;
-                            $handler?->emitText($chunk, $currentText);
-                        } elseif (($delta['type'] ?? '') === 'input_json_delta') {
-                            $currentToolJson .= $delta['partial_json'] ?? '';
-                        } elseif (($delta['type'] ?? '') === 'thinking_delta') {
-                            $chunk = $delta['thinking'] ?? '';
-                            $currentText .= $chunk;
-                            $handler?->emitThinking($chunk, $currentText);
-                        }
-                        break;
-
-                    case 'content_block_stop':
-                        if ($currentToolId !== null) {
-                            $block = ContentBlock::toolUse(
-                                $currentToolId,
-                                $currentToolName ?? '',
-                                json_decode($currentToolJson, true) ?? [],
-                            );
-                            $message->content[] = $block;
-                            $handler?->emitToolUse($block);
-                            $currentToolId = null;
-                            $currentToolName = null;
-                            $currentToolJson = '';
-                        } elseif ($currentText !== '') {
-                            if ($currentBlockType === 'thinking') {
-                                $message->content[] = ContentBlock::thinking($currentText);
-                            } else {
-                                $message->content[] = ContentBlock::text($currentText);
-                            }
-                            $currentText = '';
-                        }
-                        $currentBlockType = null;
-                        break;
-
-                    case 'message_delta':
-                        $delta = $event['delta'] ?? [];
-                        if (isset($delta['stop_reason'])) {
-                            $message->stopReason = StopReason::tryFrom($delta['stop_reason']);
-                        }
-                        $outputTokens += $event['usage']['output_tokens'] ?? 0;
-                        break;
-
-                    case 'message_stop':
-                        break;
-
-                    case 'error':
-                        throw new ProviderException(
-                            $event['error']['message'] ?? 'Stream error',
-                            'anthropic',
-                        );
-                }
+                $accumulator->consume($event);
             }
         }
 
-        $message->usage = new Usage($inputTokens, $outputTokens);
-
-        yield $message;
+        yield $accumulator->finish();
     }
 
     protected function getRetryDelay(int $attempt, $response): float

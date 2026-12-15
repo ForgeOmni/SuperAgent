@@ -90,10 +90,10 @@ class KimiProviderTest extends TestCase
         $this->assertSame('kimi', $p->name());
     }
 
-    public function test_default_model_is_k3(): void
+    public function test_default_model_is_k3_1_pro(): void
     {
         $p = new KimiProvider(['api_key' => 'sk-x']);
-        $this->assertSame('kimi-k3', $p->getModel());
+        $this->assertSame('kimi-k3.1-pro', $p->getModel());
     }
 
     public function test_authorization_header_is_bearer_api_key(): void
@@ -136,13 +136,63 @@ class KimiProviderTest extends TestCase
         $this->assertSame(['include_usage' => true], $body['stream_options']);
     }
 
-    public function test_thinking_can_be_explicitly_disabled(): void
+    public function test_thinking_can_be_explicitly_disabled_on_toggle_models(): void
     {
-        $p = new KimiProvider(['api_key' => 'sk-x']);
+        // kimi-for-coding still takes the thinking toggle.
+        $p = new KimiProvider(['api_key' => 'sk-x', 'model' => 'kimi-for-coding']);
         $body = $this->buildBody($p, ['reasoning_effort' => 'off']);
 
         $this->assertSame(['type' => 'disabled'], $body['thinking']);
         $this->assertArrayNotHasKey('reasoning_effort', $body);
+
+        $viaFlag = $this->buildBody($p, ['thinking' => false]);
+        $this->assertSame(['type' => 'disabled'], $viaFlag['thinking']);
+    }
+
+    public function test_k3_never_sends_a_thinking_field(): void
+    {
+        // Thinking is always on and K3.x has no `thinking` parameter.
+        $p = new KimiProvider(['api_key' => 'sk-x']);
+        $this->assertSame([], $p->thinkingRequestFragment(4000));
+
+        foreach ([['reasoning_effort' => 'off'], ['thinking' => false], []] as $options) {
+            $body = $this->buildBody($p, $options);
+            $this->assertArrayNotHasKey('thinking', $body);
+        }
+        // `off` degrades to the lowest tier rather than disabling.
+        $this->assertSame('low', $this->buildBody($p, ['reasoning_effort' => 'off'])['reasoning_effort']);
+    }
+
+    public function test_k3_effort_snaps_onto_low_high_max(): void
+    {
+        $p = new KimiProvider(['api_key' => 'sk-x']);
+        $this->assertSame(['reasoning_effort' => 'low'], $p->reasoningEffortFragment('minimal'));
+        $this->assertSame(['reasoning_effort' => 'high'], $p->reasoningEffortFragment('medium'));
+        $this->assertSame(['reasoning_effort' => 'max'], $p->reasoningEffortFragment('xhigh'));
+        $this->assertSame(['reasoning_effort' => 'max'], $p->reasoningEffortFragment('max'));
+        $this->assertSame([], $p->reasoningEffortFragment('bogus'));
+    }
+
+    public function test_k3_omits_fixed_sampling_params(): void
+    {
+        $p = new KimiProvider(['api_key' => 'sk-x']);
+        $body = $this->buildBody($p, ['temperature' => 0.2]);
+        $this->assertArrayNotHasKey('temperature', $body);
+
+        $highspeed = new KimiProvider(['api_key' => 'sk-x', 'model' => 'kimi-k3.1-pro-highspeed']);
+        $this->assertArrayNotHasKey('temperature', $this->buildBody($highspeed, []));
+
+        $coding = new KimiProvider(['api_key' => 'sk-x', 'model' => 'kimi-for-coding']);
+        $this->assertSame(0.2, $this->buildBody($coding, ['temperature' => 0.2])['temperature']);
+    }
+
+    public function test_per_request_model_override_drives_k3_rules(): void
+    {
+        $p = new KimiProvider(['api_key' => 'sk-x', 'model' => 'kimi-for-coding']);
+        $body = $this->buildBody($p, ['model' => 'kimi-k3.1-pro', 'reasoning_effort' => 'off']);
+        $this->assertArrayNotHasKey('thinking', $body);
+        $this->assertArrayNotHasKey('temperature', $body);
+        $this->assertSame('low', $body['reasoning_effort']);
     }
 
     public function test_tool_schema_is_normalized_for_moonshot(): void

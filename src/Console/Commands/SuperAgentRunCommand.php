@@ -15,7 +15,7 @@ class SuperAgentRunCommand extends Command
 {
     protected $signature = 'superagent:run
                             {prompt : The prompt to execute}
-                            {--model=claude-3-haiku-20240307 : The model to use}
+                            {--model=claude-haiku-5-5 : The model to use}
                             {--tools=* : Tools to enable (default: all)}
                             {--no-stream : Disable streaming output}
                             {--output= : Save output to file}

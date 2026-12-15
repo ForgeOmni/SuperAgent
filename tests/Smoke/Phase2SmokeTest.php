@@ -32,7 +32,7 @@ class Phase2SmokeTest extends TestCase
     {
         return new Agent(array_merge([
             'api_key' => $this->apiKey,
-            'model' => 'claude-sonnet-4-20250514',
+            'model' => 'claude-sonnet-5-5',
         ], $extra));
     }
 

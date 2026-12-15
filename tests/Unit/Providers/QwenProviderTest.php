@@ -69,14 +69,10 @@ class QwenProviderTest extends TestCase
         $this->assertSame('qwen', $p->name());
     }
 
-    public function test_default_model_is_qwen3_8_max_0902(): void
+    public function test_default_model_is_qwen4_max(): void
     {
-        // Bumped 2026-08-03 (GA): 1M context, $2/$6 per 1M tokens,
-        // multimodal reasoning. The 3.6-max-preview default lives on
-        // QwenNativeProvider where the thinking-budget knob is still
-        // actively used.
         $p = new QwenProvider(['api_key' => 'k']);
-        $this->assertSame('qwen3.8-max-0902', $p->getModel());
+        $this->assertSame('qwen4-max', $p->getModel());
     }
 
     public function test_authorization_header_is_bearer_api_key(): void
@@ -108,7 +104,7 @@ class QwenProviderTest extends TestCase
         $this->assertArrayHasKey('messages', $body);
         $this->assertArrayNotHasKey('input', $body, 'Native input.messages key must NOT appear on chat-completions path');
         $this->assertArrayNotHasKey('parameters', $body, 'Native parameters.* key must NOT appear on chat-completions path');
-        $this->assertSame('qwen3.8-max-0902', $body['model']);
+        $this->assertSame('qwen4-max', $body['model']);
         // Role normalization — system prompt is set as plain string,
         // UserMessage emits Role enum.
         // Role can be a string (literal system prompt) or a backed enum
@@ -123,31 +119,24 @@ class QwenProviderTest extends TestCase
 
     public function test_thinking_emits_enable_thinking_top_level_no_budget(): void
     {
-        // Per kimi-cli — Qwen's OpenAI-compatible endpoint accepts
-        // `enable_thinking: true` at the body root (delivered via
-        // OpenAI SDK's extra_body, but on the wire it's flat). There
-        // is NO thinking_budget field on this endpoint — grep through
-        // qwen-code shows zero hits.
+        // `enable_thinking: true` lands at the body root (OpenAI SDK's
+        // extra_body, flat on the wire). The generic spec's budget is not
+        // forwarded — it would undercut Qwen4-Max's 131072 default.
         $p = new QwenProvider(['api_key' => 'k']);
-        $body = ['model' => 'qwen3.6-max-preview', 'messages' => [['role' => 'user', 'content' => 'hi']]];
+        $body = ['model' => 'qwen4-max', 'messages' => [['role' => 'user', 'content' => 'hi']]];
         ThinkingAdapter::apply($p, [], $body);
 
         $this->assertTrue($body['enable_thinking']);
         $this->assertArrayNotHasKey('thinking_budget', $body);
         $this->assertArrayNotHasKey('parameters', $body);
-        // Same model — no swap to a thinking-only variant (matches
-        // kimi-cli's same-model approach).
-        $this->assertSame('qwen3.6-max-preview', $body['model']);
+        // Same model — no swap to a thinking-only variant.
+        $this->assertSame('qwen4-max', $body['model']);
     }
 
-    public function test_thinking_budget_is_silently_ignored_at_runtime(): void
+    public function test_thinking_spec_budget_is_not_forwarded(): void
     {
-        // Caller passes a budget; we accept it for SupportsThinking
-        // contract compatibility but the wire body must NOT carry it.
-        // Migrating callers from QwenNativeProvider get a debug warning
-        // when SUPERAGENT_DEBUG=1 (out of test scope to assert).
         $p = new QwenProvider(['api_key' => 'k']);
-        $body = ['model' => 'qwen3.6-max-preview', 'messages' => []];
+        $body = ['model' => 'qwen4-max', 'messages' => []];
         ThinkingAdapter::apply($p, ['budget' => 8000], $body);
 
         $this->assertTrue($body['enable_thinking']);
@@ -188,17 +177,15 @@ class QwenProviderTest extends TestCase
 
     public function test_vision_models_get_high_res_image_flag(): void
     {
-        // Match qwen-code's detection: qwen-vl* / qwen3-vl* /
-        // qwen3.5-plus* / qwen3-omni*, plus the multimodal 3.7-plus and
-        // 3.8-max. Text-only 3.7-max / 3.6-max-preview are NOT
-        // vision-capable.
-        foreach (['qwen-vl-plus', 'qwen-vl-ocr', 'qwen3-vl-plus', 'qwen3.5-plus', 'qwen3-omni', 'qwen3.7-plus', 'qwen3.8-max-0902'] as $id) {
+        // Catalog `vision` decides for listed ids; unlisted ids fall back
+        // to qwen-code's prefixes. Text-only 3.7-max is NOT vision-capable.
+        foreach (['qwen4-max', 'qwen4-35b-a3b', 'qwen-vl-plus', 'qwen-vl-ocr', 'qwen3-omni', 'qwen3.7-plus', 'qwen3.8-max-0902', 'qwen3.8-flash'] as $id) {
             $this->assertTrue(
                 QwenProvider::isVisionModel($id),
                 "{$id} should be classed as vision-capable",
             );
         }
-        foreach (['qwen3.7-max', 'qwen3.6-max-preview', 'qwen3-max', 'qwen-plus', 'qwen-turbo'] as $id) {
+        foreach (['qwen3.7-max', 'qwen-plus', 'qwen-turbo'] as $id) {
             $this->assertFalse(
                 QwenProvider::isVisionModel($id),
                 "{$id} must NOT be classed as vision-capable (would force unwanted HD downsampling)",
@@ -211,14 +198,14 @@ class QwenProviderTest extends TestCase
         $p = new QwenProvider(['api_key' => 'k']);
         $body = $this->buildBody(
             $p, [new UserMessage('describe')], [], null,
-            ['model' => 'qwen3-vl-plus'],
+            ['model' => 'qwen3.7-plus'],
         );
         $this->assertTrue($body['vl_high_resolution_images']);
     }
 
     public function test_vision_flag_absent_for_non_vision_model(): void
     {
-        // Default qwen3.8-max is multimodal, so pin a text-only id here.
+        // Default qwen4-max is multimodal, so pin a text-only id here.
         $p = new QwenProvider(['api_key' => 'k']);
         $body = $this->buildBody(
             $p, [new UserMessage('hi')], [], null,
@@ -227,13 +214,67 @@ class QwenProviderTest extends TestCase
         $this->assertArrayNotHasKey('vl_high_resolution_images', $body);
     }
 
-    public function test_vision_flag_lands_for_default_qwen3_8_max(): void
+    public function test_vision_flag_lands_for_default_qwen4_max(): void
     {
-        // qwen3.8-max is the multimodal GA flagship — the HD-image flag
-        // must ride along on the default model too.
+        // qwen4-max is multimodal — the HD-image flag must ride along on
+        // the default model too.
         $p = new QwenProvider(['api_key' => 'k']);
         $body = $this->buildBody($p, [new UserMessage('describe')], [], null, []);
         $this->assertTrue($body['vl_high_resolution_images']);
+    }
+
+    // ── Qwen4-Max: effort dial + preserved thinking ─────────────
+
+    public function test_qwen4_effort_snaps_onto_low_high_xhigh(): void
+    {
+        $p = new QwenProvider(['api_key' => 'k']);
+        $this->assertSame(['enable_thinking' => true, 'reasoning_effort' => 'low'], $p->reasoningEffortFragment('minimal'));
+        $this->assertSame(['enable_thinking' => true, 'reasoning_effort' => 'high'], $p->reasoningEffortFragment('medium'));
+        $this->assertSame(['enable_thinking' => true, 'reasoning_effort' => 'xhigh'], $p->reasoningEffortFragment('max'));
+        $this->assertSame(['enable_thinking' => true, 'reasoning_effort' => 'xhigh'], $p->reasoningEffortFragment('xhigh'));
+        $this->assertSame(['enable_thinking' => false], $p->reasoningEffortFragment('off'));
+        $this->assertSame([], $p->reasoningEffortFragment('bogus'));
+    }
+
+    public function test_models_without_an_effort_dial_only_toggle_thinking(): void
+    {
+        $p = new QwenProvider(['api_key' => 'k', 'model' => 'qwen3.8-max']);
+        $this->assertSame(['enable_thinking' => true], $p->reasoningEffortFragment('high'));
+        $this->assertSame(['enable_thinking' => false], $p->reasoningEffortFragment('off'));
+    }
+
+    public function test_thinking_options_pass_through(): void
+    {
+        $p = new QwenProvider(['api_key' => 'k']);
+        $body = $this->buildBody($p, [new UserMessage('hi')], [], null, [
+            'preserve_thinking' => false,
+            'thinking_budget' => 65536,
+            'reasoning_effort' => 'high',
+        ]);
+        $this->assertFalse($body['preserve_thinking']);
+        $this->assertSame(65536, $body['thinking_budget']);
+        $this->assertSame('high', $body['reasoning_effort']);
+        $this->assertTrue($body['enable_thinking']);
+
+        $plain = $this->buildBody($p, [new UserMessage('hi')], [], null, []);
+        $this->assertArrayNotHasKey('thinking_budget', $plain);
+        $this->assertArrayNotHasKey('reasoning_effort', $plain);
+    }
+
+    public function test_qwen4_replays_reasoning_content_verbatim(): void
+    {
+        $assistant = new \SuperAgent\Messages\AssistantMessage();
+        $assistant->content = [
+            \SuperAgent\Messages\ContentBlock::thinking('enc:abc=='),
+            \SuperAgent\Messages\ContentBlock::text('answer'),
+        ];
+
+        $p = new QwenProvider(['api_key' => 'k']);
+        $wire = $p->formatMessages([new UserMessage('hi'), $assistant]);
+        $this->assertSame('enc:abc==', $wire[1]['reasoning_content']);
+
+        $old = new QwenProvider(['api_key' => 'k', 'model' => 'qwen3.7-max']);
+        $this->assertArrayNotHasKey('reasoning_content', $old->formatMessages([new UserMessage('hi'), $assistant])[1]);
     }
 
     // ── Phase 4: code region (OAuth) + resource_url dynamic base URL ─

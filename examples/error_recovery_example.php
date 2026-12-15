@@ -17,7 +17,7 @@ $config = [
     'provider' => [
         'type' => 'anthropic',
         'api_key' => env('ANTHROPIC_API_KEY'),
-        'model' => 'claude-3-opus-20240229',
+        'model' => 'claude-opus-5-5',
     ],
     
     // Error recovery configuration
@@ -39,8 +39,8 @@ $config = [
         
         // Model fallback chain
         'fallback_models' => [
-            'claude-3-opus-20240229' => 'claude-3-sonnet-20240229',
-            'claude-3-sonnet-20240229' => 'claude-3-haiku-20240307',
+            'claude-opus-5-5' => 'claude-sonnet-5-5',
+            'claude-sonnet-5-5' => 'claude-haiku-5-5',
         ],
         
         // Enable checkpointing

@@ -10,7 +10,7 @@
 - $kimi = ProviderRegistry::create('openai', [
 -     'api_key'  => getenv('KIMI_API_KEY'),
 -     'base_url' => 'https://api.moonshot.ai',
--     'model'    => 'kimi-k2-6',
+-     'model'    => 'kimi-k3.1-pro',
 - ]);
 + $kimi = ProviderRegistry::create('kimi');
 ```
@@ -42,7 +42,7 @@
 
 **Env**：`KIMI_API_KEY`（之前是 `OPENAI_API_KEY` 指向 Moonshot）。旧别名 `MOONSHOT_API_KEY` 也识别。
 
-**默认模型**：`kimi-k2-6`（之前要硬编码）。
+**默认模型**：`kimi-k3.1-pro`（之前要硬编码）。
 
 **解锁的新能力**：
 - `kimi_file_extract` / `kimi_batch` / `kimi_swarm` 工具
@@ -66,7 +66,6 @@
 - 四个 region（而不是一个）
 - `enable_thinking` + `thinking_budget` 透传
 - `enable_code_interpreter`
-- `qwen_long_file` 工具（10M token 文件引用）
 - 完整 `SupportsThinking` + `ThinkingAdapter` 集成
 
 ### GLM（Z.AI / BigModel）
@@ -100,7 +99,7 @@
 
 **解锁的新能力**：
 - `minimax_tts` / `minimax_music` / `minimax_video` / `minimax_image` 作为工具
-- `agent_teams` feature 激活 M2.7 原生多 agent 模式
+- `agent_teams` feature 激活 MiniMax 原生多 agent 模式
 
 ## CredentialPool —— 给 key 打标签
 

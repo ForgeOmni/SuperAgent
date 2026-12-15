@@ -67,16 +67,27 @@ class MetaResponsesProviderTest extends TestCase
         }
     }
 
-    public function test_max_is_standard_tier_1_3_only(): void
+    public function test_max_is_unavailable_on_spark_1_2_and_1_1(): void
     {
-        $standard = new MetaResponsesProvider(['api_key' => 'k', 'model' => 'muse-spark-1.3']);
-        $this->assertSame(['reasoning' => ['effort' => 'max']], $standard->reasoningEffortFragment('max'));
+        foreach (['muse-spark-1.3', 'muse-wonder-1.0', 'muse-ember-1.1'] as $id) {
+            $p = new MetaResponsesProvider(['api_key' => 'k', 'model' => $id]);
+            $this->assertSame(['reasoning' => ['effort' => 'max']], $p->reasoningEffortFragment('max'), $id);
+        }
 
-        // The contributor build 400s on `max`; xhigh is its ceiling.
-        foreach (['muse-spark-1.3-contributor', 'muse-spark-1.2', 'muse-spark-1.1'] as $id) {
+        // Spark 1.2 / 1.1 stop at xhigh.
+        foreach (['muse-spark-1.2', 'muse-spark-1.1'] as $id) {
             $p = new MetaResponsesProvider(['api_key' => 'k', 'model' => $id]);
             $this->assertSame(['reasoning' => ['effort' => 'xhigh']], $p->reasoningEffortFragment('max'), $id);
         }
+    }
+
+    public function test_computer_use_tool_is_appended_for_ember(): void
+    {
+        $body = $this->body(
+            new MetaResponsesProvider(['api_key' => 'k', 'model' => 'muse-ember-1.1']),
+            ['computer_use' => true],
+        );
+        $this->assertContains(['type' => 'computer_use'], $body['tools']);
     }
 
     public function test_effort_lands_under_reasoning_effort_in_the_body(): void

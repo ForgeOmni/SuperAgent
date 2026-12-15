@@ -28,7 +28,7 @@ class BudgetTest extends TestCase
             }
             public function formatMessages(array $messages): array { return []; }
             public function formatTools(array $tools): array { return []; }
-            public function getModel(): string { return 'claude-sonnet-4-20250514'; }
+            public function getModel(): string { return 'claude-opus-5-5'; }
             public function setModel(string $model): void {}
             public function name(): string { return 'mock'; }
         };
@@ -36,14 +36,14 @@ class BudgetTest extends TestCase
 
     public function test_budget_enforced(): void
     {
-        // Each response uses ~1M tokens = ~$18 per turn
+        // Each response uses ~1M tokens on Opus 5.5 ($4 in / $20 out per M)
         $makeResponse = function (StopReason $stop): AssistantMessage {
             $msg = new AssistantMessage();
             $msg->content = $stop === StopReason::ToolUse
                 ? [ContentBlock::toolUse('tu_1', 'ping', [])]
                 : [ContentBlock::text('done')];
             $msg->stopReason = $stop;
-            $msg->usage = new Usage(500_000, 500_000); // ~$9 per turn
+            $msg->usage = new Usage(500_000, 500_000); // ~$12 per turn
             return $msg;
         };
 
@@ -54,7 +54,7 @@ class BudgetTest extends TestCase
             handler: fn ($input) => ToolResult::success('pong'),
         );
 
-        // 3 tool turns = ~$27, budget = $20
+        // 3 tool turns = ~$36, budget = $20
         $responses = [
             $makeResponse(StopReason::ToolUse),
             $makeResponse(StopReason::ToolUse),

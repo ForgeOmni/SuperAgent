@@ -21,7 +21,7 @@ use SuperAgent\Tools\BuiltinToolRegistry;
 class SuperAgentChatCommand extends Command
 {
     protected $signature = 'superagent:chat
-                            {--model=claude-3-haiku-20240307 : The model to use}
+                            {--model=claude-haiku-5-5 : The model to use}
                             {--tools=* : Tools to enable (default: all)}
                             {--no-stream : Disable streaming output}
                             {--verbose-thinking : Show full thinking text instead of a single-line preview}

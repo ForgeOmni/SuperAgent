@@ -22,7 +22,7 @@ $config = [
     'provider' => [
         'type' => 'anthropic',
         'api_key' => env('ANTHROPIC_API_KEY'),
-        'model' => 'claude-3-haiku-20240307',
+        'model' => 'claude-haiku-5-5',
     ],
     
     // Tool cache configuration

@@ -43,10 +43,10 @@ final class VertexEncoder
 
     /**
      * Decide which dialect to use from a Vertex model id. Examples:
-     *   publishers/google/models/gemini-2.5-pro       → gemini
-     *   publishers/anthropic/models/claude-opus-4-7   → anthropic
-     *   gemini-2.5-pro                                → gemini (bare alias)
-     *   claude-opus-4-7                               → anthropic (bare alias)
+     *   publishers/google/models/gemini-4-hydrogen    → gemini
+     *   publishers/anthropic/models/claude-opus-5-5   → anthropic
+     *   gemini-4-hydrogen                             → gemini (bare alias)
+     *   claude-opus-5-5                               → anthropic (bare id)
      */
     public static function dialectForModel(string $modelId): string
     {

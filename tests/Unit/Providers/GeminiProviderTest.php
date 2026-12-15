@@ -31,32 +31,39 @@ class GeminiProviderTest extends TestCase
         $this->assertSame('AIzaSyTEST', $headers['x-goog-api-key']);
     }
 
-    public function test_default_model_is_gemini_flash(): void
+    public function test_default_model_is_gemini_4_hydrogen(): void
     {
-        // 3.7 Flash is the GA coding/agent flagship (2026-08-13).
+        // Gemini 4 Hydrogen (GA 2026-11-12) is Google's default
+        // general-purpose model.
         $p = new GeminiProvider(['api_key' => 'k']);
-        $this->assertSame('gemini-3.8-flash', $p->getModel());
+        $this->assertSame('gemini-4-hydrogen', $p->getModel());
     }
 
     public function test_default_model_supports_thinking_level(): void
     {
-        // gemini-3.7-flash must pass the thinking gate — the dial is
-        // low|medium|high on this tier (no minimal).
+        // Gemini 4 takes thinking_level only, with thought summaries via
+        // thinkingSummaries rather than includeThoughts.
         $p = new GeminiProvider(['api_key' => 'k']);
         $body = $this->invokeBuild($p, [new UserMessage('hi')], [
             'thinking_level' => 'low',
         ]);
         $this->assertSame(
-            ['thinkingLevel' => 'LOW', 'includeThoughts' => true],
+            ['thinkingLevel' => 'LOW', 'thinkingSummaries' => 'auto'],
             $body['generationConfig']['thinkingConfig'],
         );
+
+        $body = $this->invokeBuild($p, [new UserMessage('hi')], [
+            'thinking_level' => 'high',
+            'thinking_summaries' => 'none',
+        ]);
+        $this->assertSame('none', $body['generationConfig']['thinkingConfig']['thinkingSummaries']);
     }
 
     public function test_set_model_roundtrip(): void
     {
         $p = new GeminiProvider(['api_key' => 'k']);
-        $p->setModel('gemini-1.5-pro');
-        $this->assertSame('gemini-1.5-pro', $p->getModel());
+        $p->setModel('gemini-4-carbon');
+        $this->assertSame('gemini-4-carbon', $p->getModel());
     }
 
     public function test_name_is_gemini(): void
@@ -252,7 +259,8 @@ class GeminiProviderTest extends TestCase
 
     public function test_thinking_level_option_maps_to_thinking_config(): void
     {
-        $p = new GeminiProvider(['api_key' => 'k']); // gemini-3.7-flash default
+        // Gemini 3.x keeps includeThoughts.
+        $p = new GeminiProvider(['api_key' => 'k', 'model' => 'gemini-3.8-flash']);
         $body = $this->invokeBuild($p, [new UserMessage('hi')], [
             'thinking_level' => 'medium',
         ]);
@@ -262,35 +270,97 @@ class GeminiProviderTest extends TestCase
         );
     }
 
-    public function test_reasoning_effort_dial_maps_to_thinking_level(): void
+    public function test_reasoning_effort_dial_is_clamped_per_model(): void
+    {
+        $level = function (string $model, string $effort): ?string {
+            $p = new GeminiProvider(['api_key' => 'k', 'model' => $model]);
+            $body = $this->invokeBuild($p, [new UserMessage('hi')], ['reasoning_effort' => $effort]);
+
+            return $body['generationConfig']['thinkingConfig']['thinkingLevel'] ?? null;
+        };
+
+        // Hydrogen / Neon: low..xhigh.
+        $this->assertSame('XHIGH', $level('gemini-4-hydrogen', 'max'));
+        $this->assertSame('XHIGH', $level('gemini-4-neon', 'xhigh'));
+        // Carbon stops at high.
+        $this->assertSame('HIGH', $level('gemini-4-carbon', 'xhigh'));
+        // No `minimal` on Gemini 4 or 3.8 Flash — the cheapest real tier.
+        $this->assertSame('LOW', $level('gemini-4-hydrogen', 'minimal'));
+        $this->assertSame('LOW', $level('gemini-3.8-flash', 'minimal'));
+        $this->assertSame('HIGH', $level('gemini-3.8-flash', 'max'));
+        // The 3.6 Flash / 3.5 Flash-Lite dial still has minimal.
+        $this->assertSame('MINIMAL', $level('gemini-3.6-flash', 'minimal'));
+        $this->assertSame('MINIMAL', $level('gemini-3.5-flash-lite', 'off'));
+        // Thinking can't be switched off on Gemini 4: `off` is the cheapest tier.
+        $this->assertSame('LOW', $level('gemini-4-hydrogen', 'off'));
+        // Models without a thinking channel get no thinkingConfig.
+        $this->assertNull($level('gemini-2.5-flash-lite', 'high'));
+    }
+
+    public function test_generic_thinking_config_never_sends_a_budget(): void
+    {
+        $p = new GeminiProvider(['api_key' => 'k', 'model' => 'gemini-4-carbon']);
+
+        $budget = $this->invokeBuild($p, [new UserMessage('hi')], [
+            'thinking' => \SuperAgent\Thinking\ThinkingConfig::enabled(16000),
+        ]);
+        $this->assertSame(
+            ['thinkingLevel' => 'HIGH', 'thinkingSummaries' => 'auto'],
+            $budget['generationConfig']['thinkingConfig'],
+        );
+
+        $adaptive = $this->invokeBuild($p, [new UserMessage('hi')], [
+            'thinking' => \SuperAgent\Thinking\ThinkingConfig::adaptive(),
+        ]);
+        // Carbon's default level.
+        $this->assertSame('MEDIUM', $adaptive['generationConfig']['thinkingConfig']['thinkingLevel']);
+    }
+
+    public function test_sampling_params_are_not_sent_to_gemini_4(): void
     {
         $p = new GeminiProvider(['api_key' => 'k']);
+        $body = $this->invokeBuild($p, [new UserMessage('hi')], [
+            'temperature' => 0.2, 'top_p' => 0.9, 'top_k' => 40,
+        ]);
+        foreach (['temperature', 'topP', 'topK'] as $key) {
+            $this->assertArrayNotHasKey($key, $body['generationConfig']);
+        }
 
-        $body = $this->invokeBuild($p, [new UserMessage('hi')], ['reasoning_effort' => 'max']);
-        $this->assertSame('HIGH', $body['generationConfig']['thinkingConfig']['thinkingLevel']);
+        $older = new GeminiProvider(['api_key' => 'k', 'model' => 'gemini-3.6-flash']);
+        $body = $this->invokeBuild($older, [new UserMessage('hi')], ['temperature' => 0.2]);
+        $this->assertSame(0.2, $body['generationConfig']['temperature']);
+    }
 
-        // 3.7+ Flash removed the MINIMAL tier — asking for it lands on LOW
-        // rather than 400ing. (MINIMAL is still emitted for the 3.5 line.)
-        $body = $this->invokeBuild($p, [new UserMessage('hi')], ['reasoning_effort' => 'minimal']);
-        $this->assertSame('LOW', $body['generationConfig']['thinkingConfig']['thinkingLevel']);
+    public function test_sync_output_is_capped_at_65536_on_gemini_4(): void
+    {
+        $p = new GeminiProvider(['api_key' => 'k']);
+        $body = $this->invokeBuild($p, [new UserMessage('hi')], ['max_tokens' => 200_000]);
+        $this->assertSame(65_536, $body['generationConfig']['maxOutputTokens']);
 
-        $legacy = new GeminiProvider(['api_key' => 'k', 'model' => 'gemini-3.5-flash']);
-        $body = $this->invokeBuild($legacy, [new UserMessage('hi')], ['reasoning_effort' => 'minimal']);
-        $this->assertSame('MINIMAL', $body['generationConfig']['thinkingConfig']['thinkingLevel']);
+        $body = $this->invokeBuild($p, [new UserMessage('hi')], ['max_tokens' => 4096]);
+        $this->assertSame(4096, $body['generationConfig']['maxOutputTokens']);
+    }
 
-        // `off` suppresses the thinkingConfig entirely.
-        $body = $this->invokeBuild($p, [new UserMessage('hi')], ['reasoning_effort' => 'off']);
-        $this->assertArrayNotHasKey('thinkingConfig', $body['generationConfig'] ?? []);
+    public function test_malformed_function_call_finish_reason_is_surfaced(): void
+    {
+        $message = $this->parseStream([
+            'candidates' => [[
+                'content' => ['role' => 'model', 'parts' => [['text' => '{"tool": "x"}']]],
+                'finishReason' => 'MALFORMED_FUNCTION_CALL',
+            ]],
+        ]);
+
+        $this->assertSame('MALFORMED_FUNCTION_CALL', $message->metadata['gemini_finish_reason'] ?? null);
     }
 
     public function test_raw_thinking_config_wins_over_thinking_level(): void
     {
         $p = new GeminiProvider(['api_key' => 'k']);
         $body = $this->invokeBuild($p, [new UserMessage('hi')], [
-            'thinking_config' => ['thinkingBudget' => 2048],
+            'thinking_config' => ['thinkingLevel' => 'LOW'],
             'thinking_level'  => 'high',
         ]);
-        $this->assertSame(['thinkingBudget' => 2048], $body['generationConfig']['thinkingConfig']);
+        $this->assertSame(['thinkingLevel' => 'LOW'], $body['generationConfig']['thinkingConfig']);
     }
 
     public function test_registry_has_gemini(): void

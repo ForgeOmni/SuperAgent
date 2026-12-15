@@ -127,9 +127,11 @@ class GeminiEncoder
     {
         $parts = [];
         foreach ($message->content as $block) {
-            // A thought signature signs the part it came back on, and Gemini 3
+            // A thought signature signs the part it came back on, and Gemini 3+
             // refuses a replayed function call that lost it — so whatever the
-            // parser carried on the block goes back out on the same part.
+            // parser carried on the block goes back out on the same part, and
+            // only that part: with parallel calls only the first carries one,
+            // and a signature is never copied onto a sibling.
             $signature = $block->meta('gemini_thought_signature');
             if ($block->type === 'text' && $block->text !== null && $block->text !== '') {
                 $part = ['text' => $block->text];
@@ -152,7 +154,19 @@ class GeminiEncoder
                 $parts[] = $part;
                 continue;
             }
-            // thinking / vendor-only blocks: dropped.
+            // Gemini's own thought blocks go back exactly as they came: in
+            // stateless mode Gemini 4 expects them resent, signature and
+            // all. Thinking from any other vendor is not Gemini's to read
+            // and is dropped, as are other vendor-only blocks.
+            if ($block->type === 'thinking' && $block->meta('gemini_thought') === true) {
+                $part = ['text' => (string) ($block->thinking ?? ''), 'thought' => true];
+                if (is_string($signature) && $signature !== '') {
+                    $part['thoughtSignature'] = $signature;
+                }
+                $parts[] = $part;
+                continue;
+            }
+            // other thinking / vendor-only blocks: dropped.
         }
         if ($parts === []) {
             return null;

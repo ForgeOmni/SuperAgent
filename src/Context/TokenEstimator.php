@@ -16,49 +16,40 @@ class TokenEstimator
      * Model context windows (in tokens)
      */
     private const MODEL_CONTEXT_WINDOWS = [
-        // Anthropic models
-        'claude-3-opus' => 200_000,
-        'claude-3-sonnet' => 200_000,
-        'claude-3-haiku' => 200_000,
-        'claude-3-5-sonnet' => 200_000,
-        'claude-3-5-haiku' => 200_000,
-        'claude-4-opus' => 1_000_000,
-        'claude-4-sonnet' => 1_000_000,
-        'claude-opus-4' => 1_000_000,
-        'claude-sonnet-4' => 1_000_000,
-        'claude-opus-5' => 1_000_000,
-        'claude-sonnet-5' => 1_000_000,
-        'claude-fable' => 1_000_000,
+        // Fallback patterns, matched as substrings (longest first). A model the
+        // catalog knows uses the catalog's `max_context` instead — see
+        // getContextWindow(). Only families that are still served are listed.
+
+        // Anthropic — every current Claude has a 1M window except Haiku 4.5
         'claude-haiku-4-5' => 200_000,
-        
-        // OpenAI models
+        'claude-haiku-5' => 1_000_000,
+        'claude-opus' => 1_000_000,
+        'claude-sonnet' => 1_000_000,
+        'claude-fable' => 1_000_000,
+
+        // OpenAI
         'gpt-6' => 1_050_000,
         'gpt-5.6' => 1_050_000,
         'gpt-5.5' => 272_000,
         'gpt-5.4' => 272_000,
-        'gpt-5.3-codex-spark' => 128_000,
-        'gpt-5' => 400_000,
-        'gpt-4' => 8_192,
-        'gpt-4-32k' => 32_768,
-        'gpt-4-turbo-preview' => 128_000,
-        'gpt-4-turbo' => 128_000,
-        'gpt-4o' => 128_000,
-        'gpt-3.5-turbo' => 16_385,
 
         // xAI Grok
+        'grok-4.7' => 500_000,
         'grok-4.6' => 500_000,
         'grok-4.5' => 500_000,
         'grok-4.3' => 1_000_000,
-        'grok-4-fast' => 2_000_000,
+        'grok-4.20' => 1_000_000,
 
-        // Google Gemini
-        'gemini-3.8-flash' => 1_048_576,
-        'gemini-3.7-flash' => 1_048_576,
+        // Google Gemini (Gemini 4 shares one window across input, thinking and output)
+        'gemini-4' => 1_048_576,
+        'gemini-3' => 1_048_576,
 
         // Alibaba Qwen
+        'qwen4' => 1_000_000,
         'qwen3.8' => 1_000_000,
 
         // Z.AI GLM
+        'glm-5.4' => 1_000_000,
         'glm-5.3-flash' => 1_048_576,
         'glm-5.3' => 1_000_000,
 
@@ -66,10 +57,11 @@ class TokenEstimator
         'deepseek-flash' => 1_048_576,
         'deepseek-v4' => 1_048_576,
         'kimi-k3' => 1_048_576,
-
-        // Meta Muse Spark
-        'muse-spark' => 1_048_576,
+        'MiniMax-M4' => 1_000_000,
         'MiniMax-M3' => 1_048_576,
+
+        // Meta Muse
+        'muse-' => 1_048_576,
 
         // Default fallback
         'default' => 200_000,
@@ -268,6 +260,12 @@ class TokenEstimator
         // Direct match first
         if (isset(self::MODEL_CONTEXT_WINDOWS[$model])) {
             return self::MODEL_CONTEXT_WINDOWS[$model];
+        }
+
+        // The model catalog is the source of truth for models it knows.
+        $fromCatalog = \SuperAgent\Providers\ModelCatalog::capabilitiesFor($model)['max_context'] ?? null;
+        if (is_int($fromCatalog) && $fromCatalog > 0) {
+            return $fromCatalog;
         }
         
         // Normalize model name for pattern matching

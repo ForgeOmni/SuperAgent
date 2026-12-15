@@ -76,19 +76,21 @@ class Phase2ProvidersTest extends TestCase
     {
         $provider = new OpenAIProvider([
             'api_key' => 'test-key',
-            'model' => 'gpt-4o',
+            'model' => 'gpt-6.3-astra',
         ]);
         
         $this->assertEquals('openai', $provider->getName());
-        $this->assertEquals('gpt-4o', $provider->getModel());
+        $this->assertEquals('gpt-6.3-astra', $provider->getModel());
         
-        $provider->setModel('gpt-3.5-turbo');
-        $this->assertEquals('gpt-3.5-turbo', $provider->getModel());
+        $provider->setModel('gpt-6-luna');
+        $this->assertEquals('gpt-6-luna', $provider->getModel());
         
         // Test supported models
         $models = $provider->getSupportedModels();
-        $this->assertContains('gpt-4o', $models);
-        $this->assertContains('gpt-3.5-turbo', $models);
+        $this->assertContains('gpt-6.3-astra', $models);
+        $this->assertContains('gpt-5.6-sol', $models);
+        $this->assertNotContains('gpt-4o', $models);
+        $this->assertNotContains('gpt-3.5-turbo', $models);
     }
 
     /**
@@ -106,9 +108,10 @@ class Phase2ProvidersTest extends TestCase
         
         // Test supported models
         $models = $provider->getSupportedModels();
-        $this->assertContains('anthropic/claude-3-5-sonnet', $models);
-        $this->assertContains('openai/gpt-4o', $models);
-        $this->assertContains('google/gemini-pro', $models);
+        $this->assertContains('anthropic/claude-opus-4.8', $models);
+        $this->assertContains('openai/gpt-6.3-astra', $models);
+        $this->assertNotContains('openai/gpt-4o', $models);
+        $this->assertNotContains('anthropic/claude-3-5-sonnet', $models);
     }
 
     /**
@@ -139,9 +142,8 @@ class Phase2ProvidersTest extends TestCase
         
         // Test supported models
         $models = $provider->getSupportedModels();
-        $this->assertContains('anthropic.claude-3-5-sonnet-20241022-v2:0', $models);
-        $this->assertContains('amazon.titan-text-express-v1', $models);
-        $this->assertContains('meta.llama3-1-70b-instruct-v1:0', $models);
+        $this->assertContains('global.anthropic.claude-opus-5-5', $models);
+        $this->assertSame('global.anthropic.claude-sonnet-5-5', $provider->getModel());
     }
 
     /**
@@ -151,17 +153,19 @@ class Phase2ProvidersTest extends TestCase
     {
         $provider = new OllamaProvider([
             'base_url' => 'http://localhost:11434',
-            'model' => 'llama2',
+            'model' => 'qwen3.8',
         ]);
-        
+
         $this->assertEquals('ollama', $provider->getName());
-        $this->assertEquals('llama2', $provider->getModel());
-        
-        // Test supported models
+        $this->assertEquals('qwen3.8', $provider->getModel());
+        $this->assertEquals('gemma4', (new OllamaProvider([]))->getModel());
+
+        // Supported models come from the catalog's `ollama` block.
         $models = $provider->getSupportedModels();
-        $this->assertContains('llama2', $models);
-        $this->assertContains('codellama', $models);
-        $this->assertContains('mistral', $models);
+        $this->assertContains('gemma4', $models);
+        $this->assertContains('qwen4', $models);
+        $this->assertContains('gpt-oss', $models);
+        $this->assertNotContains('llama2', $models);
     }
 
     /**
@@ -205,22 +209,22 @@ class Phase2ProvidersTest extends TestCase
         $usage = new Usage(1000, 500);
         
         // Test OpenAI pricing
-        $cost = CostCalculator::calculate('gpt-4o', $usage);
-        $expectedCost = (1000 * 2.50 / 1_000_000) + (500 * 10.0 / 1_000_000);
+        $cost = CostCalculator::calculate('gpt-6.2-sol', $usage);
+        $expectedCost = (1000 * 2.0 / 1_000_000) + (500 * 10.0 / 1_000_000);
         $this->assertEquals($expectedCost, $cost);
         
         // Test OpenRouter pricing
-        $cost = CostCalculator::calculate('anthropic/claude-3-haiku', $usage);
-        $expectedCost = (1000 * 0.25 / 1_000_000) + (500 * 1.25 / 1_000_000);
+        $cost = CostCalculator::calculate('anthropic/claude-haiku-5.5', $usage);
+        $expectedCost = (1000 * 0.10 / 1_000_000) + (500 * 0.50 / 1_000_000);
         $this->assertEquals($expectedCost, $cost);
         
         // Test Bedrock pricing
-        $cost = CostCalculator::calculate('amazon.titan-text-express-v1', $usage);
-        $expectedCost = (1000 * 0.13 / 1_000_000) + (500 * 0.17 / 1_000_000);
+        $cost = CostCalculator::calculate('global.anthropic.claude-sonnet-5-5', $usage);
+        $expectedCost = (1000 * 2.0 / 1_000_000) + (500 * 10.0 / 1_000_000);
         $this->assertEqualsWithDelta($expectedCost, $cost, 0.000001);
         
         // Test Ollama (free)
-        $cost = CostCalculator::calculate('llama2', $usage);
+        $cost = CostCalculator::calculate('gemma4', $usage);
         $this->assertEquals(0.0, $cost);
         
         // Test cost formatting
@@ -234,17 +238,17 @@ class Phase2ProvidersTest extends TestCase
             new Usage(2000, 1000),
             new Usage(500, 250),
         ];
-        $totalCost = CostCalculator::calculateBatch('gpt-4o', $usages);
+        $totalCost = CostCalculator::calculateBatch('gpt-6.2-sol', $usages);
         $expectedTotal = 0;
         foreach ($usages as $u) {
-            $expectedTotal += CostCalculator::calculate('gpt-4o', $u);
+            $expectedTotal += CostCalculator::calculate('gpt-6.2-sol', $u);
         }
         $this->assertEquals($expectedTotal, $totalCost);
         
         // Test estimation
-        $estimatedCost = CostCalculator::estimate('gpt-4o', 4000, 2000);
+        $estimatedCost = CostCalculator::estimate('gpt-6.2-sol', 4000, 2000);
         // 4000 chars ≈ 1000 tokens, 2000 chars ≈ 500 tokens
-        $expectedCost = (1000 * 2.50 / 1_000_000) + (500 * 10.0 / 1_000_000);
+        $expectedCost = (1000 * 2.0 / 1_000_000) + (500 * 10.0 / 1_000_000);
         $this->assertEquals($expectedCost, $estimatedCost);
     }
 

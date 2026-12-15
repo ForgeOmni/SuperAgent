@@ -5,7 +5,7 @@ description: |
   model-specific blind spots better than running one model twice.
 
 tier_map:
-  hard: {provider: cli:claude_cli, model: claude-opus-4-7}
+  hard: {provider: cli:claude_cli, model: claude-opus-5-5}
 
 steps:
   - name: claude-review

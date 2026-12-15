@@ -372,7 +372,7 @@ sequenceDiagram
     AF-->>CLI: Agent (auth_mode=oauth, access_token=…)
     CLI->>Agent: prompt("explain this")
     Agent->>Prov: chat(messages, …)
-    Note over Prov: prepend "You are Claude Code…" system block<br/>rewrite legacy model id to claude-opus-4-5
+    Note over Prov: prepend "You are Claude Code…" system block<br/>rewrite legacy model id to claude-opus-5-5
     Prov->>API: POST /v1/messages (Bearer …)
     API-->>Prov: streaming response
     Prov-->>Agent: AssistantMessage

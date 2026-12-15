@@ -9,14 +9,46 @@ use SuperAgent\Contracts\LLMProvider;
 use SuperAgent\Enums\StopReason;
 use SuperAgent\Exceptions\ProviderException;
 use SuperAgent\Messages\AssistantMessage;
-use SuperAgent\Messages\ContentBlock;
 use SuperAgent\Messages\Message;
-use SuperAgent\Messages\Usage;
 use SuperAgent\StreamingHandler;
-use SuperAgent\Tools\Tool;
 
+/**
+ * Claude on Amazon Bedrock (`bedrock-runtime` InvokeModelWithResponseStream).
+ *
+ * Bedrock forwards the Anthropic Messages body (minus `model` / `stream`,
+ * plus `anthropic_version` and beta flags in `anthropic_beta`), so request
+ * shaping and stream parsing are the Anthropic provider's — ClaudeModelRules
+ * and ClaudeStreamAccumulator — and model ids map onto the same rules:
+ * `global.anthropic.claude-opus-5-5` follows Opus 5.5's.
+ *
+ * Claude 4.6 and later are dateless and invoked through cross-region
+ * inference profiles: `global.` / `us.` / `eu.` / `jp.` / `au.` +
+ * `anthropic.claude-<family>-<version>` (Opus 4.6 is
+ * `anthropic.claude-opus-4-6-v1`; Fable 5.2 is `global.` / `us.` only).
+ * Only Anthropic models are supported — the Titan / Llama / Mistral paths
+ * were removed with those models.
+ *
+ * Differences from the Claude API: no fast mode, and computer use keeps the
+ * `computer_20251124` tool (Opus 5.5 / Sonnet 5.5 / Fable 5.2 accept it here).
+ */
 class BedrockProvider implements LLMProvider
 {
+    public const DEFAULT_MODEL = 'global.anthropic.claude-sonnet-5-5';
+
+    /** Used when the model catalog has no bedrock block. */
+    private const FALLBACK_MODELS = [
+        'global.anthropic.claude-fable-5-2',
+        'global.anthropic.claude-opus-5-5',
+        'global.anthropic.claude-sonnet-5-5',
+        'global.anthropic.claude-haiku-5-5',
+        'global.anthropic.claude-opus-5',
+        'global.anthropic.claude-sonnet-5',
+        'global.anthropic.claude-opus-4-8',
+        'global.anthropic.claude-sonnet-4-6',
+        'global.anthropic.claude-opus-4-6-v1',
+        'anthropic.claude-haiku-4-5-20251001-v1:0',
+    ];
+
     protected BedrockRuntimeClient $client;
     protected string $model;
     protected int $maxTokens;
@@ -25,17 +57,17 @@ class BedrockProvider implements LLMProvider
 
     public function __construct(array $config)
     {
-        $accessKey = $config['access_key'] ?? $config['aws_access_key_id'] ?? 
+        $accessKey = $config['access_key'] ?? $config['aws_access_key_id'] ??
             throw new ProviderException('AWS access key is required', 'bedrock');
-        $secretKey = $config['secret_key'] ?? $config['aws_secret_access_key'] ?? 
+        $secretKey = $config['secret_key'] ?? $config['aws_secret_access_key'] ??
             throw new ProviderException('AWS secret key is required', 'bedrock');
-        
+
         $this->region = $config['region'] ?? $config['aws_region'] ?? 'us-east-1';
-        $this->model = $config['model'] ?? 'anthropic.claude-3-5-sonnet-20241022-v2:0';
+        $this->model = $config['model'] ?? self::DEFAULT_MODEL;
         $this->maxTokens = $config['max_tokens'] ?? 4096;
         $this->maxRetries = $config['max_retries'] ?? 3;
 
-        $credentials = new Credentials($accessKey, $secretKey);
+        $credentials = new Credentials($accessKey, $secretKey, $config['session_token'] ?? $config['aws_session_token'] ?? null);
 
         $this->client = new BedrockRuntimeClient([
             'version' => 'latest',
@@ -54,17 +86,22 @@ class BedrockProvider implements LLMProvider
         array $options = [],
     ): Generator {
         $modelId = $options['model'] ?? $this->model;
-        
-        // Different Bedrock models have different input formats
-        if (str_contains($modelId, 'anthropic')) {
-            yield from $this->chatAnthropic($messages, $tools, $systemPrompt, $options);
-        } elseif (str_contains($modelId, 'amazon.titan')) {
-            yield from $this->chatTitan($messages, $tools, $systemPrompt, $options);
-        } elseif (str_contains($modelId, 'meta.llama')) {
-            yield from $this->chatLlama($messages, $tools, $systemPrompt, $options);
-        } else {
-            throw new ProviderException("Unsupported Bedrock model: {$modelId}", 'bedrock');
+
+        if (! self::isAnthropicModel($modelId)) {
+            throw new ProviderException(
+                "Unsupported Bedrock model: {$modelId} (only Anthropic Claude models are supported)",
+                'bedrock',
+            );
         }
+
+        yield from $this->chatAnthropic($messages, $tools, $systemPrompt, $options);
+    }
+
+    public static function isAnthropicModel(string $modelId): bool
+    {
+        $m = strtolower($modelId);
+
+        return str_contains($m, 'anthropic.') || str_contains($m, 'claude');
     }
 
     protected function chatAnthropic(
@@ -104,261 +141,100 @@ class BedrockProvider implements LLMProvider
         ?string $systemPrompt,
         array $options,
     ): array {
-        // Convert messages to Anthropic format
-        $anthropicMessages = [];
-        
-        foreach ($messages as $message) {
-            $anthropicMessages[] = $this->convertMessageToAnthropic($message);
-        }
+        $model = (string) ($options['model'] ?? $this->model);
 
         $body = [
             'anthropic_version' => 'bedrock-2023-05-31',
-            'messages' => $anthropicMessages,
+            'messages' => $this->formatMessages($messages),
             'max_tokens' => $options['max_tokens'] ?? $this->maxTokens,
-            'temperature' => $options['temperature'] ?? 0.7,
         ];
 
         if ($systemPrompt) {
             $body['system'] = $systemPrompt;
         }
 
-        // Add tools if provided
-        if (!empty($tools)) {
+        if (! empty($tools)) {
             $body['tools'] = $this->convertToolsToAnthropic($tools);
-            $body['tool_choice'] = $options['tool_choice'] ?? ['type' => 'auto'];
+        }
+
+        // No default temperature: sampling params are a 400 on the current
+        // generation, and ClaudeModelRules only forwards them where accepted.
+        $body = ClaudeModelRules::shapeRequest($body, $model, $options, ClaudeModelRules::PLATFORM_BEDROCK);
+
+        $extra = $options['betas'] ?? [];
+        $betas = array_values(array_unique(array_merge(
+            ClaudeModelRules::betasForBody($body, $model),
+            is_array($extra) ? array_map('strval', $extra) : [],
+        )));
+        if ($betas !== []) {
+            // Bedrock takes beta flags in the body, not a header.
+            $body['anthropic_beta'] = $betas;
         }
 
         return $body;
     }
 
     /**
-     * Bedrock's `anthropic.*` models speak Anthropic Messages verbatim
-     * (AWS forwards the body unchanged), so encoding lives in the
-     * shared `AnthropicEncoder` via the Transcoder facade. Kept as a
-     * protected hook so legacy callers reaching it via reflection or
-     * subclasses still work.
+     * One message on the Anthropic wire (Bedrock forwards it verbatim).
+     * Kept as a protected hook for subclasses; whole conversations go
+     * through formatMessages(), which also pairs toolset tool_results
+     * with their calls.
      *
      * @return array<string, mixed>
      */
     protected function convertMessageToAnthropic(Message $message): array
     {
         return (new \SuperAgent\Conversation\Transcoder())
-            ->encode([$message], \SuperAgent\Conversation\WireFamily::Anthropic)[0];
+            ->encode([$message], \SuperAgent\Conversation\WireFamily::Anthropic)[0]
+            ?? ['role' => $message instanceof AssistantMessage ? 'assistant' : 'user', 'content' => []];
     }
 
     protected function convertToolsToAnthropic(array $tools): array
     {
-        $anthropicTools = [];
-        
-        foreach ($tools as $tool) {
-            if ($tool instanceof Tool) {
-                $anthropicTools[] = [
-                    'name' => $tool->name(),
-                    'description' => $tool->description(),
-                    'input_schema' => $tool->inputSchema(),
-                ];
-            }
-        }
-
-        return $anthropicTools;
+        return ClaudeModelRules::formatTools($tools);
     }
 
     protected function parseAnthropicStream($stream, ?StreamingHandler $handler = null): Generator
     {
-        $messageContent = [];
-        $usage = null;
-        $stopReason = null;
+        $accumulator = new ClaudeStreamAccumulator('bedrock', $handler);
 
         foreach ($stream as $event) {
-            $chunk = json_decode($event['chunk']['bytes'], true);
-            
-            if (isset($chunk['type'])) {
-                switch ($chunk['type']) {
-                    case 'message_start':
-                        if (isset($chunk['message']['usage'])) {
-                            $usage = new Usage(
-                                $chunk['message']['usage']['input_tokens'] ?? 0,
-                                $chunk['message']['usage']['output_tokens'] ?? 0
-                            );
-                        }
-                        break;
-                        
-                    case 'content_block_start':
-                        if ($chunk['content_block']['type'] === 'text') {
-                            $handler?->onText($chunk['content_block']['text'] ?? '');
-                        } elseif ($chunk['content_block']['type'] === 'tool_use') {
-                            $handler?->onToolUse(
-                                $chunk['content_block']['id'],
-                                $chunk['content_block']['name'],
-                                []
-                            );
-                        }
-                        break;
-                        
-                    case 'content_block_delta':
-                        if (isset($chunk['delta']['type'])) {
-                            if ($chunk['delta']['type'] === 'text_delta') {
-                                $text = $chunk['delta']['text'] ?? '';
-                                $messageContent[] = ['type' => 'text', 'text' => $text];
-                                $handler?->onText($text);
-                            } elseif ($chunk['delta']['type'] === 'input_json_delta') {
-                                // Handle tool input streaming
-                            }
-                        }
-                        break;
-                        
-                    case 'message_delta':
-                        if (isset($chunk['delta']['stop_reason'])) {
-                            $stopReason = $this->mapAnthropicStopReason($chunk['delta']['stop_reason']);
-                        }
-                        if (isset($chunk['usage'])) {
-                            $usage = new Usage(
-                                $chunk['usage']['input_tokens'] ?? 0,
-                                $chunk['usage']['output_tokens'] ?? 0
-                            );
-                        }
-                        break;
-                        
-                    case 'message_stop':
-                        // Message complete
-                        break;
-                }
-            }
-        }
-
-        // Build final message
-        $content = [];
-        $textContent = '';
-        
-        foreach ($messageContent as $block) {
-            if ($block['type'] === 'text') {
-                $textContent .= $block['text'];
-            }
-        }
-        
-        if ($textContent) {
-            $content[] = new ContentBlock('text', $textContent);
-        }
-
-        yield new AssistantMessage(
-            content: $content,
-            usage: $usage,
-            stopReason: $stopReason ?? StopReason::EndTurn,
-        );
-    }
-
-    protected function chatTitan(
-        array $messages,
-        array $tools,
-        ?string $systemPrompt,
-        array $options,
-    ): Generator {
-        // Amazon Titan implementation
-        $body = [
-            'inputText' => $this->messagesToText($messages, $systemPrompt),
-            'textGenerationConfig' => [
-                'maxTokenCount' => $options['max_tokens'] ?? $this->maxTokens,
-                'temperature' => $options['temperature'] ?? 0.7,
-                'topP' => $options['top_p'] ?? 0.9,
-            ],
-        ];
-
-        try {
-            $response = $this->client->invokeModel([
-                'modelId' => $options['model'] ?? $this->model,
-                'contentType' => 'application/json',
-                'accept' => 'application/json',
-                'body' => json_encode($body),
-            ]);
-            
-            $result = json_decode($response['body'], true);
-            
-            yield new AssistantMessage(
-                content: [new ContentBlock('text', $result['results'][0]['outputText'] ?? '')],
-                stopReason: StopReason::EndTurn,
-            );
-        } catch (\Exception $e) {
-            throw new ProviderException($e->getMessage(), 'bedrock', previous: $e);
-        }
-    }
-
-    protected function chatLlama(
-        array $messages,
-        array $tools,
-        ?string $systemPrompt,
-        array $options,
-    ): Generator {
-        // Meta Llama implementation
-        $prompt = $this->messagesToText($messages, $systemPrompt);
-        
-        $body = [
-            'prompt' => $prompt,
-            'max_gen_len' => $options['max_tokens'] ?? $this->maxTokens,
-            'temperature' => $options['temperature'] ?? 0.7,
-            'top_p' => $options['top_p'] ?? 0.9,
-        ];
-
-        try {
-            $response = $this->client->invokeModel([
-                'modelId' => $options['model'] ?? $this->model,
-                'contentType' => 'application/json',
-                'accept' => 'application/json',
-                'body' => json_encode($body),
-            ]);
-            
-            $result = json_decode($response['body'], true);
-            
-            yield new AssistantMessage(
-                content: [new ContentBlock('text', $result['generation'] ?? '')],
-                stopReason: StopReason::EndTurn,
-            );
-        } catch (\Exception $e) {
-            throw new ProviderException($e->getMessage(), 'bedrock', previous: $e);
-        }
-    }
-
-    protected function messagesToText(array $messages, ?string $systemPrompt): string
-    {
-        $text = '';
-        
-        if ($systemPrompt) {
-            $text .= "System: {$systemPrompt}\n\n";
-        }
-        
-        foreach ($messages as $message) {
-            if ($message instanceof AssistantMessage) {
-                $text .= "Assistant: ";
-                foreach ($message->content as $block) {
-                    if ($block->type === 'text') {
-                        $text .= $block->text;
+            if (! isset($event['chunk']['bytes'])) {
+                // Stream-level exceptions arrive as their own event members.
+                foreach (['internalServerException', 'modelStreamErrorException', 'validationException', 'throttlingException', 'modelTimeoutException', 'serviceUnavailableException'] as $kind) {
+                    if (isset($event[$kind])) {
+                        throw new ProviderException(
+                            (string) ($event[$kind]['message'] ?? $kind),
+                            'bedrock',
+                        );
                     }
                 }
-                $text .= "\n\n";
-            } else {
-                $role = ucfirst($message->role);
-                $content = is_array($message->content) ? json_encode($message->content) : $message->content;
-                $text .= "{$role}: {$content}\n\n";
+                continue;
             }
+
+            $chunk = json_decode((string) $event['chunk']['bytes'], true);
+            if (! is_array($chunk)) {
+                continue;
+            }
+
+            $handler?->emitRawEvent($chunk['type'] ?? '', $chunk);
+            $accumulator->consume($chunk);
         }
-        
-        return $text;
+
+        $message = $accumulator->finish();
+        $message->stopReason ??= StopReason::EndTurn;
+
+        yield $message;
     }
 
     protected function mapAnthropicStopReason(string $reason): StopReason
     {
-        return match ($reason) {
-            'end_turn' => StopReason::EndTurn,
-            'max_tokens' => StopReason::MaxTokens,
-            'stop_sequence' => StopReason::StopSequence,
-            'tool_use' => StopReason::ToolUse,
-            default => StopReason::EndTurn,
-        };
+        return StopReason::tryFrom($reason) ?? StopReason::EndTurn;
     }
 
     public function setModel(string $model): void
     {
         $this->model = $model;
-        
     }
 
     public function getModel(): string
@@ -372,29 +248,22 @@ class BedrockProvider implements LLMProvider
     }
 
     /**
-     * Get supported models for this provider.
+     * Claude models on Bedrock, from the model catalog.
+     *
+     * @return list<string>
      */
     public function getSupportedModels(): array
     {
-        return [
-            // Anthropic models
-            'anthropic.claude-3-5-sonnet-20241022-v2:0',
-            'anthropic.claude-3-sonnet-20240229-v1:0',
-            'anthropic.claude-3-haiku-20240307-v1:0',
-            'anthropic.claude-3-opus-20240229-v1:0',
-            
-            // Amazon Titan models
-            'amazon.titan-text-express-v1',
-            'amazon.titan-text-lite-v1',
-            
-            // Meta Llama models
-            'meta.llama3-1-70b-instruct-v1:0',
-            'meta.llama3-1-8b-instruct-v1:0',
-            
-            // Mistral models
-            'mistral.mistral-7b-instruct-v0:2',
-            'mistral.mixtral-8x7b-instruct-v0:1',
-        ];
+        try {
+            $ids = array_values(array_filter(array_map(
+                static fn (array $m): string => (string) ($m['id'] ?? ''),
+                ModelCatalog::modelsFor('bedrock'),
+            ), static fn (string $id): bool => $id !== '' && self::isAnthropicModel($id)));
+        } catch (\Throwable) {
+            $ids = [];
+        }
+
+        return $ids !== [] ? $ids : self::FALLBACK_MODELS;
     }
 
     public function name(): string
@@ -404,11 +273,8 @@ class BedrockProvider implements LLMProvider
 
     public function formatMessages(array $messages): array
     {
-        $formatted = [];
-        foreach ($messages as $message) {
-            $formatted[] = $this->convertMessageToAnthropic($message);
-        }
-        return $formatted;
+        return (new \SuperAgent\Conversation\Transcoder())
+            ->encode($messages, \SuperAgent\Conversation\WireFamily::Anthropic);
     }
 
     public function formatTools(array $tools): array

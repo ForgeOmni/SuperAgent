@@ -54,7 +54,7 @@ class QueryComplexityRouter
     public function __construct(
         private bool $enabled = true,
         private string $primaryModel = '',
-        private string $fastModel = 'claude-haiku-4-5-20251001',
+        private string $fastModel = 'claude-haiku-5-5',
         private int $maxSimpleChars = 200,
         private int $maxSimpleWords = 40,
         private int $maxSimpleNewlines = 2,
@@ -73,7 +73,7 @@ class QueryComplexityRouter
         return new self(
             enabled: (bool) ($config['enabled'] ?? true),
             primaryModel: $currentModel,
-            fastModel: $config['fast_model'] ?? 'claude-haiku-4-5-20251001',
+            fastModel: $config['fast_model'] ?? 'claude-haiku-5-5',
             maxSimpleChars: (int) ($config['max_simple_chars'] ?? 200),
             maxSimpleWords: (int) ($config['max_simple_words'] ?? 40),
             maxSimpleNewlines: (int) ($config['max_simple_newlines'] ?? 2),

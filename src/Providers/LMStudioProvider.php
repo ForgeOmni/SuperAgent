@@ -13,7 +13,7 @@ namespace SuperAgent\Providers;
  * it's just a base-URL swap on top of `ChatCompletionsProvider`; this
  * class exists so callers can write
  *
- *   $agent = new Agent(['provider' => 'lmstudio', 'model' => 'qwen2.5-coder-7b']);
+ *   $agent = new Agent(['provider' => 'lmstudio', 'model' => 'google/gemma-4-e4b']);
  *
  * rather than
  *
@@ -21,7 +21,7 @@ namespace SuperAgent\Providers;
  *       'provider' => 'openai',
  *       'base_url' => 'http://localhost:1234',
  *       'api_key'  => 'lm-studio',   // LM Studio accepts any non-empty string
- *       'model'    => 'qwen2.5-coder-7b',
+ *       'model'    => 'google/gemma-4-e4b',
  *   ]);
  *
  * No API key is meaningful for a local server, so we auto-fill a
@@ -37,6 +37,13 @@ namespace SuperAgent\Providers;
 class LMStudioProvider extends ChatCompletionsProvider
 {
     public const DEFAULT_PORT = 1234;
+
+    /**
+     * Fallback model key — Gemma 4 E4B, a small tool-calling model. It is
+     * only a placeholder: pass `model` with the key of whatever you have
+     * loaded in LM Studio (`lms ls` lists them).
+     */
+    public const DEFAULT_MODEL = 'google/gemma-4-e4b';
 
     protected function providerName(): string
     {
@@ -57,11 +64,9 @@ class LMStudioProvider extends ChatCompletionsProvider
 
     protected function defaultModel(): string
     {
-        // LM Studio picks the first loaded model when this is absent
-        // on the wire, but the SDK requires a concrete model id to
-        // route tool schemas / pricing metadata. qwen2.5-coder is a
-        // popular choice; callers normally override via config.
-        return 'qwen2.5-coder-7b-instruct';
+        // The SDK needs a concrete id to route tool schemas / pricing
+        // metadata; callers normally override via config `model`.
+        return self::DEFAULT_MODEL;
     }
 
     protected function resolveBearer(array $config): ?string

@@ -46,7 +46,7 @@ final class AutoCommand
             ?? $cfg->get('superagent.default_provider', 'anthropic');
         $model = $opts['model']
             ?? $options['model']
-            ?? $cfg->get('superagent.default_model', 'claude-sonnet-4-6-20250627');
+            ?? $cfg->get('superagent.default_model', 'claude-sonnet-5-5');
 
         $verbose = (bool) ($options['verbose'] ?? false) || ($opts['verbose'] ?? false);
 

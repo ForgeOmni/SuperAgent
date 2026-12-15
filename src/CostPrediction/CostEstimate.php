@@ -74,27 +74,16 @@ final class CostEstimate
 
     private function getModelPriceRatio(string $from, string $to): float
     {
-        $prices = [
-            'opus' => 1.0,
-            'sonnet' => 0.2,
-            'haiku' => 0.04,
-            'gpt-4' => 0.8,
-            'gpt-4o' => 0.15,
-            'gpt-3.5' => 0.01,
-        ];
+        // Compare blended per-token prices (input + output) from the shared
+        // price list, so the ratio tracks the catalog.
+        $blend = static function (string $model): float {
+            $p = \SuperAgent\CostCalculator::getPricing(\SuperAgent\Providers\ModelResolver::resolve($model));
 
-        $fromPrice = 1.0;
-        $toPrice = 1.0;
+            return (float) $p['input'] + (float) $p['output'];
+        };
 
-        foreach ($prices as $name => $price) {
-            if (str_contains(mb_strtolower($from), $name)) {
-                $fromPrice = $price;
-            }
-            if (str_contains(mb_strtolower($to), $name)) {
-                $toPrice = $price;
-            }
-        }
+        $fromPrice = $blend($from);
 
-        return $fromPrice > 0 ? $toPrice / $fromPrice : 1.0;
+        return $fromPrice > 0 ? $blend($to) / $fromPrice : 1.0;
     }
 }

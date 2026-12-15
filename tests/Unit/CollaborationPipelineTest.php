@@ -1262,7 +1262,7 @@ class CollaborationPipelineTest extends TestCase
         $this->assertNotNull($config);
         $this->assertEquals('anthropic', $config->getProviderName());
         // Research task → Tier 3 → Haiku
-        $this->assertEquals('claude-haiku-4', $config->getConfig()['model']);
+        $this->assertEquals('claude-haiku-5-5', $config->getConfig()['model']);
     }
 
     public function testPhaseAutoRoutingExplicitOverrideWins(): void

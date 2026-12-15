@@ -9,8 +9,8 @@ use SuperAgent\Providers\Capabilities\SupportsReasoningEffort;
 use SuperAgent\Traits\MuseSparkSurfaceTrait;
 
 /**
- * Meta Model API — Muse Spark family, via `POST /v1/chat/completions`
- * at `https://api.meta.ai`.
+ * Meta Model API — Muse family (Wonder, Ember, Spark), via
+ * `POST /v1/chat/completions` at `https://api.meta.ai`.
  *
  * Meta ships three request formats against the same models and billing:
  * a Responses API, this OpenAI-compatible Chat Completions API, and an
@@ -20,23 +20,23 @@ use SuperAgent\Traits\MuseSparkSurfaceTrait;
  * only it can replay reasoning across turns. The Anthropic route is
  * reachable without new code by
  * pointing `provider=anthropic` at `base_url=https://api.meta.ai` with a
- * `muse-spark-*` model, the same trick the DeepSeek Anthropic route uses.
+ * `muse-*` model, the same trick the DeepSeek Anthropic route uses.
  *
  * Auth is a bearer token. Meta's own docs name the env var `MODEL_API_KEY`;
  * SuperAgent reads `META_API_KEY` first (consistent with every other
  * provider here) and falls back to `MODEL_API_KEY`.
  *
- * Muse Spark specifics that shape the wire and are handled here:
+ * Muse specifics that shape the wire and are handled here:
  *
- *   - **`max_completion_tokens`, not `max_tokens`.** Muse Spark always
+ *   - **`max_completion_tokens`, not `max_tokens`.** Every Muse chat model always
  *     reasons, and the legacy field is not the one Meta documents — the
  *     base class hook {@see completionTokenParam()} switches it.
  *   - **Reasoning cannot be disabled.** `reasoning_effort` accepts
- *     `minimal | low | medium | high | xhigh` (plus `max` on 1.3), and
- *     `none` returns **400**. The dial therefore floors at `minimal`
- *     rather than emitting an off switch, and `max` is downgraded to
- *     `xhigh` on every id that lacks the top tier — 1.1, 1.2 and every
- *     `-contributor` id (`max` is Standard-tier 1.3 only).
+ *     `minimal | low | medium | high | xhigh | max`, and `none` returns
+ *     **400**. The dial therefore floors at `minimal` rather than
+ *     emitting an off switch, and `max` is downgraded to `xhigh` on
+ *     Spark 1.2 / 1.1, which lack the top tier. Defaults: Wonder / Ember
+ *     `max`, every Spark version `high`.
  *   - **`developer` outranks `system`.** Meta accepts `system` for OpenAI
  *     compatibility but documents `developer` as the highest-precedence
  *     instruction channel, so the hoisted system prompt is re-roled.
@@ -51,14 +51,14 @@ use SuperAgent\Traits\MuseSparkSurfaceTrait;
  *   - **`prompt_cache_key`** groups related requests for cache hits and
  *     **`safety_identifier`** is the privacy-preserving end-user id
  *     (≤ 64 chars); both are first-class options here.
+ *   - **Computer use** — Wonder and Ember ship a native computer-use tool;
+ *     `options['computer_use']` (true, or an array merged over
+ *     `{"type": "computer_use"}`) appends it. Ignored on Spark.
  *
  * Multimodal input (image / video / audio / PDF) rides the standard
  * OpenAI-style content parts and needs no provider-specific handling.
- *
- * Contributor-tier ids (`muse-spark-1.3-contributor`) are the same models
- * at ~12x lower cost **in exchange for Meta training on your prompts and
- * completions** — never route traffic there implicitly; a caller has to
- * name the id.
+ * Spark 1.3's audio understanding is degraded — Meta recommends 1.2 for
+ * audio input.
  */
 class MetaProvider extends ChatCompletionsProvider implements SupportsReasoningEffort
 {
@@ -82,10 +82,10 @@ class MetaProvider extends ChatCompletionsProvider implements SupportsReasoningE
     /**
      * Uniform effort dial ({@see SupportsReasoningEffort}).
      *
-     * Muse Spark reasons unconditionally: there is no `none` tier and
+     * Muse models reason unconditionally: there is no `none` tier and
      * sending one is a 400, so "off" floors at `minimal` (the cheapest
-     * real tier) instead of trying to switch reasoning off. `max` only
-     * exists on 1.3 — older ids get `xhigh`.
+     * real tier) instead of trying to switch reasoning off. `max` is
+     * clamped to `xhigh` on Spark 1.2 / 1.1.
      *
      * @return array<string, mixed>
      */
@@ -121,6 +121,8 @@ class MetaProvider extends ChatCompletionsProvider implements SupportsReasoningE
     {
         // Muse Spark 1.3 (2026-09-02) — MSL's agentic coding flagship:
         // 1M ctx, text/image/video/audio/PDF in, full effort dial.
+        // Muse Ember 1.1 is the recommended low-cost pick, Wonder the
+        // frontier preview — both opt-in by id.
         return 'muse-spark-1.3';
     }
 
@@ -164,16 +166,27 @@ class MetaProvider extends ChatCompletionsProvider implements SupportsReasoningE
      *   $options['web_search']         — alias of the above
      *   $options['prompt_cache_key']   — cache-affinity group key
      *   $options['safety_identifier']  — stable pseudonymous end-user id
+     *   $options['computer_use']       — true|array → native computer-use
+     *                                    tool (Wonder / Ember only)
      *
      * @param array<string, mixed> $body
      * @param array<string, mixed> $options
      */
     protected function customizeRequestBody(array &$body, array $options): void
     {
+        $model = (string) ($body['model'] ?? $this->model);
+
         if (isset($options['reasoning_effort']) && is_string($options['reasoning_effort'])) {
-            foreach ($this->reasoningEffortFragment($options['reasoning_effort']) as $k => $v) {
-                $body[$k] = $v;
+            $tier = $this->museSparkEffortTier($options['reasoning_effort'], $model);
+            if ($tier !== null) {
+                $body['reasoning_effort'] = $tier;
             }
+        }
+
+        $computer = $this->museComputerUseTool($options, $model);
+        if ($computer !== null) {
+            $body['tools'] = array_merge($body['tools'] ?? [], [$computer]);
+            $body['tool_choice'] ??= $options['tool_choice'] ?? 'auto';
         }
 
         if (! empty($options['grounding']) || ! empty($options['web_search'])) {

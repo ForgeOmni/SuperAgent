@@ -66,16 +66,26 @@ $provider = ProviderRegistry::createWithRegion('qwen', 'us', ['api_key' => '...'
 
 | Fournisseur | Modèle par défaut | Régions prises en charge → point d'accès |
 |---|---|---|
-| **kimi** | `kimi-k3` | `intl` → api.moonshot.ai<br>`cn` → api.moonshot.cn |
-| **qwen** | `qwen3.6-max-preview` | `intl` → dashscope-intl.aliyuncs.com (Singapour)<br>`us` → dashscope-us.aliyuncs.com (Virginie)<br>`cn` → dashscope.aliyuncs.com (Pékin)<br>`hk` → cn-hongkong.dashscope.aliyuncs.com |
-| **glm** | `glm-4.6` | `intl` → api.z.ai/api/paas/v4<br>`cn` → open.bigmodel.cn/api/paas/v4 |
-| **minimax** | `MiniMax-M2.7` | `intl` → api.minimax.io<br>`cn` → api.minimaxi.com |
+| **kimi** | `kimi-k3.1-pro` | `intl` → api.moonshot.ai<br>`cn` → api.moonshot.cn |
+| **qwen** | `qwen4-max` | `intl` → dashscope-intl.aliyuncs.com (Singapour)<br>`us` → dashscope-us.aliyuncs.com (Virginie)<br>`cn` → dashscope.aliyuncs.com (Pékin)<br>`hk` → cn-hongkong.dashscope.aliyuncs.com |
+| **glm** | `glm-5.4` | `intl` → api.z.ai/api/paas/v4<br>`cn` → open.bigmodel.cn/api/paas/v4 |
+| **minimax** | `MiniMax-M4` | `intl` → api.minimax.io<br>`cn` → api.minimaxi.com |
 
-> `kimi-k3` (2026-07-16) est le fleuron Kimi actuel et le modèle par défaut :
-> un modèle de raisonnement multimodal open-weight de 2,8 T (MoE, 16 experts
-> actifs sur 896), contexte 1M tokens, thinking permanent, 3 $ entrée /
-> 0,30 $ cache-hit / 15 $ sortie par M. L'alias `kimi` s'y résout ; `kimi-k2-6`
-> reste accessible par son id ou les alias `k2` / `kimi-k2`.
+> `MiniMax-M4` (2026-12-03) est le fleuron actuel et le modèle par défaut :
+> contexte 1M, nativement multimodal, thinking toujours actif, 0,80 $ entrée /
+> 0,05 $ lecture de cache / 3,10 $ sortie par M. L'alias `minimax` s'y résout.
+> `MiniMax-M3` (alias `m3`) et `MiniMax-M3.1-Flash` restent accessibles par id.
+
+> `kimi-k3.1-pro` (2026-10-23) est le fleuron Kimi actuel et le modèle par
+> défaut : contexte 1M tokens, thinking permanent, 2 $ entrée / 0,20 $
+> cache-hit / 10 $ sortie par M. L'alias `kimi` s'y résout ; `kimi-k3`
+> (fleuron précédent, 3 $ / 0,30 $ / 15 $) reste accessible par son id ou
+> l'alias `k3`.
+
+> `qwen4-max` (GA 2026-11-16, 1,50 $ entrée / 0,075 $ cache-hit / 4,50 $
+> sortie par M) et `glm-5.4` (1,40 $ entrée / 0,26 $ cache / 4,40 $ sortie
+> par M) sont les modèles par défaut de Qwen et GLM ; tous deux offrent un
+> contexte de 1M tokens.
 
 Liste complète des modèles : `superagent models list` ou `resources/models.json`.
 
@@ -83,7 +93,7 @@ Liste complète des modèles : `superagent models list` ou `resources/models.jso
 
 ## 3. Capacités natives par fournisseur
 
-### 3.1 Kimi K3 / K2.6
+### 3.1 Kimi K3.1 Pro / K3
 
 | Capacité | Utilisation |
 |---|---|
@@ -93,15 +103,14 @@ Liste complète des modèles : `superagent models list` ou `resources/models.jso
 | **Agent Swarm** (300 sous-agents / 4000 étapes) | outil `kimi_swarm` — tout cerveau principal peut l'appeler ; le schéma REST est **provisoire** (Moonshot n'a pas encore publié la spécification) |
 | Mise en cache de contexte | Côté serveur, automatique (pas de balisage côté client) |
 
-### 3.2 Qwen3.6-Max-Preview
+### 3.2 Qwen4-Max
 
 > **Chemin par défaut :** endpoint OpenAI-compatible `<region>/compatible-mode/v1/chat/completions` — celui qu'Alibaba utilise exclusivement dans son propre qwen-code CLI. La forme native legacy DashScope `text-generation/generation` reste disponible via `provider: qwen-native` (voir ci-dessous).
 
 | Capacité | Utilisation |
 |---|---|
 | **Thinking** (niveau requête) | `$options['features']['thinking']` — émet `enable_thinking: true` à la racine du body. **Pas de `thinking_budget`** sur l'endpoint OpenAI-compat ; l'argument budget est accepté pour la compatibilité d'interface mais ignoré (warning si `SUPERAGENT_DEBUG=1`). Pour le contrôle de budget, opter pour `provider: qwen-native` |
-| **Qwen-Long** (10M tokens via référence de fichier) | l'outil `qwen_long_file` renvoie `fileid://xxx` ; à coller dans un message système pour donner accès au fichier à Qwen-Long. **Seulement pris en charge sur la région `cn`.** Fonctionne sous `qwen` et `qwen-native` — l'outil résout l'endpoint d'upload depuis l'host du provider |
-| Multimodal (VL / Omni) | Utiliser les ids `qwen3-vl-plus` / `qwen3-omni` |
+| Multimodal (image / vidéo) | `qwen4-max` (défaut), `qwen3.8-flash`, `qwen3.7-plus` et `qwen3.8-27b` acceptent l'entrée image |
 | OCR | Utiliser le modèle `qwen-vl-ocr` |
 
 **Provider legacy `qwen-native`.** Quand vous avez besoin de la forme native DashScope (`input.messages` + `parameters.*` incluant `thinking_budget` et `enable_code_interpreter`) :
@@ -128,13 +137,18 @@ d'être GLM pour les utiliser.
 | **ASR** (parole vers texte, GLM-ASR-2512) | outil `glm_asr` |
 | Meilleur modèle agentique open-weight | Utiliser `glm-5` (744 Mrd / 40 Mrd actifs) — #1 sur MCP-Atlas, τ²-Bench, BrowseComp |
 
-### 3.4 MiniMax M2.7
+### 3.4 MiniMax M4 / M3
 
-M2.7 est un **modèle agent auto-évolutif** dont la collaboration
-multi-agent est intégrée aux poids (sans ingénierie de prompt).
+**M4** (défaut, sorti le 2026-12-03) est le fleuron : contexte 1M,
+multimodalité native (entrée image **et vidéo**) et thinking toujours actif
+avec une molette d'effort `low…max`. **M3** reste un modèle agent
+auto-évolutif dont la collaboration multi-agent et les skills sont intégrées
+aux poids (sans ingénierie de prompt).
 
 | Capacité | Utilisation |
 |---|---|
+| **Thinking entrelacé** (M3, bascule dans le même modèle ; toujours actif sur M4 / M3.1-Flash) | `$options['thinking'] = true` / `'disabled'` / `'adaptive'`, ou `$options['reasoning_effort'] = 'off'｜'adaptive'｜'high'`, ou le générique `$options['features']['thinking']`. `adaptive` (le modèle choisit la profondeur) est le défaut recommandé par MiniMax ; thinking et non-thinking partagent le même tarif. Le raisonnement revient dans un bloc de contenu `thinking`. |
+| **Multimodalité native** (M4 / M3) | Content parts standard de style OpenAI — `image_url` et `video_url` — dans le contenu des messages ; aucun flag spécial. |
 | **Agent Teams** (multi-agent natif — frontières de rôle + raisonnement adverse + adhérence au protocole) | `$options['features']['agent_teams']` avec `roles` et `objective` |
 | **Skills** (compétences de 2000+ tokens, taux d'adhérence 97 %) | `SkillManager` + `SkillInjector` (pont MiniMax) |
 | **Recherche dynamique d'outils** (le modèle trouve ses outils) | Il suffit d'attacher tous les outils pertinents |
@@ -331,7 +345,7 @@ superagent swarm "Analyse ce dépôt et génère un deck" --max-sub-agents 100
 # → native_swarm (Kimi)
 
 superagent swarm "Rédige une analyse de marché" --role chercheur:collecter --role rédacteur:écrire
-# → agent_teams (MiniMax M2.7)
+# → agent_teams (MiniMax)
 
 superagent swarm "Tâche parallèle simple"
 # → local_swarm (existant src/Swarm/)

@@ -17,15 +17,6 @@ class CostTrackingMiddleware implements MiddlewareInterface
     private float $totalCost = 0.0;
     private int $totalRequests = 0;
 
-    /** @var array<string, float> Per-model pricing (USD per 1M input tokens) */
-    private const MODEL_PRICING = [
-        'claude-opus-4' => 15.0,
-        'claude-sonnet-4' => 3.0,
-        'claude-haiku-4' => 0.80,
-        'gpt-4o' => 2.50,
-        'gpt-4o-mini' => 0.15,
-    ];
-
     public function __construct(
         private float $budgetUsd = 0.0, // 0 = unlimited
     ) {}
@@ -96,22 +87,13 @@ class CostTrackingMiddleware implements MiddlewareInterface
             return 0.0;
         }
 
-        $model = $context->options['model'] ?? 'claude-sonnet-4';
-        $inputTokens = $usage['input_tokens'] ?? 0;
-        $outputTokens = $usage['output_tokens'] ?? 0;
+        $model = (string) ($context->options['model'] ?? 'claude-sonnet-5-5');
 
-        // Find matching price (prefix match)
-        $inputPrice = 3.0; // default
-        foreach (self::MODEL_PRICING as $prefix => $price) {
-            if (str_starts_with($model, $prefix)) {
-                $inputPrice = $price;
-                break;
-            }
-        }
-
-        // Output tokens typically cost 3-5x input
-        $outputPrice = $inputPrice * 5;
-
-        return ($inputTokens * $inputPrice + $outputTokens * $outputPrice) / 1_000_000;
+        // Same price list as the rest of the SDK (catalog first, then the
+        // CostCalculator fallback table), including long-context tiers.
+        return \SuperAgent\CostCalculator::calculate($model, new \SuperAgent\Messages\Usage(
+            (int) ($usage['input_tokens'] ?? 0),
+            (int) ($usage['output_tokens'] ?? 0),
+        ));
     }
 }

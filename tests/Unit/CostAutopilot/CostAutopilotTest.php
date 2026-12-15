@@ -37,7 +37,7 @@ class CostAutopilotTest extends TestCase
     public function test_no_action_when_under_threshold(): void
     {
         $autopilot = $this->makeAutopilot();
-        $autopilot->setCurrentModel('claude-opus-4-20250514');
+        $autopilot->setCurrentModel('claude-opus-5-5');
 
         $decision = $autopilot->evaluate(2.0); // 20% of $10
 
@@ -61,7 +61,7 @@ class CostAutopilotTest extends TestCase
     public function test_warn_at_50_percent(): void
     {
         $autopilot = $this->makeAutopilot();
-        $autopilot->setCurrentModel('claude-opus-4-20250514');
+        $autopilot->setCurrentModel('claude-opus-5-5');
 
         $decision = $autopilot->evaluate(5.0); // 50%
 
@@ -74,7 +74,7 @@ class CostAutopilotTest extends TestCase
     public function test_warn_does_not_re_trigger(): void
     {
         $autopilot = $this->makeAutopilot();
-        $autopilot->setCurrentModel('claude-opus-4-20250514');
+        $autopilot->setCurrentModel('claude-opus-5-5');
 
         $autopilot->evaluate(5.0); // First trigger at 50%
         $decision = $autopilot->evaluate(5.5); // Still above 50%
@@ -88,7 +88,7 @@ class CostAutopilotTest extends TestCase
     public function test_compact_at_70_percent(): void
     {
         $autopilot = $this->makeAutopilot();
-        $autopilot->setCurrentModel('claude-opus-4-20250514');
+        $autopilot->setCurrentModel('claude-opus-5-5');
 
         // Skip past warn threshold first
         $autopilot->evaluate(5.0);
@@ -105,7 +105,7 @@ class CostAutopilotTest extends TestCase
     public function test_downgrade_at_80_percent(): void
     {
         $autopilot = $this->makeAutopilot();
-        $autopilot->setCurrentModel('claude-opus-4-20250514');
+        $autopilot->setCurrentModel('claude-opus-5-5');
 
         // Trigger earlier thresholds first
         $autopilot->evaluate(5.0); // 50% warn
@@ -115,8 +115,8 @@ class CostAutopilotTest extends TestCase
 
         $this->assertTrue($decision->requiresAction());
         $this->assertTrue($decision->hasDowngrade());
-        $this->assertSame('claude-sonnet-4-20250514', $decision->newModel);
-        $this->assertSame('claude-opus-4-20250514', $decision->previousModel);
+        $this->assertSame('claude-sonnet-5-5', $decision->newModel);
+        $this->assertSame('claude-opus-5-5', $decision->previousModel);
         $this->assertSame('sonnet', $decision->tierName);
     }
 
@@ -129,17 +129,17 @@ class CostAutopilotTest extends TestCase
                 ['at_pct' => 80, 'action' => 'downgrade_model'],
             ],
         ]);
-        $autopilot->setCurrentModel('claude-opus-4-20250514');
+        $autopilot->setCurrentModel('claude-opus-5-5');
 
         // First downgrade: opus → sonnet
         $d1 = $autopilot->evaluate(5.0);
         $this->assertTrue($d1->hasDowngrade());
-        $this->assertSame('claude-sonnet-4-20250514', $d1->newModel);
+        $this->assertSame('claude-sonnet-5-5', $d1->newModel);
 
         // Second downgrade: sonnet → haiku
         $d2 = $autopilot->evaluate(8.0);
         $this->assertTrue($d2->hasDowngrade());
-        $this->assertSame('claude-haiku-4-5-20251001', $d2->newModel);
+        $this->assertSame('claude-haiku-5-5', $d2->newModel);
     }
 
     public function test_downgrade_at_cheapest_tier_becomes_warn(): void
@@ -150,7 +150,7 @@ class CostAutopilotTest extends TestCase
                 ['at_pct' => 80, 'action' => 'downgrade_model'],
             ],
         ]);
-        $autopilot->setCurrentModel('claude-haiku-4-5-20251001'); // Already cheapest
+        $autopilot->setCurrentModel('claude-haiku-5-5'); // Already cheapest
 
         $decision = $autopilot->evaluate(8.0);
 
@@ -174,7 +174,7 @@ class CostAutopilotTest extends TestCase
 
         // Unknown model = not in tier list → picks second tier
         $this->assertTrue($decision->hasDowngrade());
-        $this->assertSame('claude-sonnet-4-20250514', $decision->newModel);
+        $this->assertSame('claude-sonnet-5-5', $decision->newModel);
     }
 
     // ── Halt ───────────────────────────────────────────────────────
@@ -182,7 +182,7 @@ class CostAutopilotTest extends TestCase
     public function test_halt_at_95_percent(): void
     {
         $autopilot = $this->makeAutopilot();
-        $autopilot->setCurrentModel('claude-opus-4-20250514');
+        $autopilot->setCurrentModel('claude-opus-5-5');
 
         // Fire all previous thresholds
         $autopilot->evaluate(5.0);
@@ -201,7 +201,7 @@ class CostAutopilotTest extends TestCase
     {
         $events = [];
         $autopilot = $this->makeAutopilot();
-        $autopilot->setCurrentModel('claude-opus-4-20250514');
+        $autopilot->setCurrentModel('claude-opus-5-5');
 
         $autopilot->on('autopilot.warn', function ($data) use (&$events) {
             $events[] = 'warn:' . round($data['budget_used_pct']);
@@ -219,7 +219,7 @@ class CostAutopilotTest extends TestCase
         $autopilot->evaluate(9.5);  // halt
 
         $this->assertContains('warn:50', $events);
-        $this->assertContains('downgrade:claude-opus-4-20250514→claude-sonnet-4-20250514', $events);
+        $this->assertContains('downgrade:claude-opus-5-5→claude-sonnet-5-5', $events);
         $this->assertContains('halt', $events);
     }
 
@@ -228,7 +228,7 @@ class CostAutopilotTest extends TestCase
     public function test_reset_clears_fired_thresholds(): void
     {
         $autopilot = $this->makeAutopilot();
-        $autopilot->setCurrentModel('claude-opus-4-20250514');
+        $autopilot->setCurrentModel('claude-opus-5-5');
 
         $autopilot->evaluate(5.0); // Fire 50% warn
         $autopilot->reset();
@@ -242,10 +242,10 @@ class CostAutopilotTest extends TestCase
     public function test_statistics(): void
     {
         $autopilot = $this->makeAutopilot();
-        $autopilot->setCurrentModel('claude-opus-4-20250514');
+        $autopilot->setCurrentModel('claude-opus-5-5');
 
         $stats = $autopilot->getStatistics();
-        $this->assertSame('claude-opus-4-20250514', $stats['current_model']);
+        $this->assertSame('claude-opus-5-5', $stats['current_model']);
         $this->assertSame('opus', $stats['current_tier']);
         $this->assertSame(2, $stats['tiers_remaining']);
         $this->assertSame(0, $stats['thresholds_fired']);
@@ -279,8 +279,8 @@ class CostAutopilotTest extends TestCase
     {
         $decision = new AutopilotDecision(
             actions: [CostAction::DOWNGRADE_MODEL],
-            newModel: 'claude-sonnet-4-20250514',
-            previousModel: 'claude-opus-4-20250514',
+            newModel: 'claude-sonnet-5-5',
+            previousModel: 'claude-opus-5-5',
             tierName: 'sonnet',
             budgetUsedPct: 80.0,
             sessionCostUsd: 8.0,
@@ -345,7 +345,7 @@ class CostAutopilotTest extends TestCase
                 ['at_pct' => 90, 'action' => 'halt'],
             ],
         ]);
-        $autopilot->setCurrentModel('claude-opus-4-20250514');
+        $autopilot->setCurrentModel('claude-opus-5-5');
 
         // Jump straight to 95% — only the highest (halt at 90%) fires
         $decision = $autopilot->evaluate(9.5);
@@ -359,8 +359,8 @@ class CostAutopilotTest extends TestCase
     public function test_get_current_model(): void
     {
         $autopilot = $this->makeAutopilot();
-        $autopilot->setCurrentModel('claude-sonnet-4-20250514');
+        $autopilot->setCurrentModel('claude-sonnet-5-5');
 
-        $this->assertSame('claude-sonnet-4-20250514', $autopilot->getCurrentModel());
+        $this->assertSame('claude-sonnet-5-5', $autopilot->getCurrentModel());
     }
 }

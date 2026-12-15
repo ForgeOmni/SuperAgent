@@ -1018,7 +1018,7 @@ class Agent
             }
         }
 
-        // Resolve model aliases (e.g., "opus" → "claude-opus-4-20250514")
+        // Resolve model aliases (e.g., "opus" → "claude-opus-5-5")
         if (isset($providerConfig['model'])) {
             $providerConfig['model'] = ModelResolver::resolve($providerConfig['model']);
         }

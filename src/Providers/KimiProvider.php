@@ -6,22 +6,38 @@ namespace SuperAgent\Providers;
 
 use SuperAgent\Auth\DeviceIdentity;
 use SuperAgent\Auth\KimiCodeCredentials;
-use SuperAgent\Conversation\Encoder\OpenAIChatEncoder;
 use SuperAgent\Exceptions\ProviderException;
 use SuperAgent\Format\JsonSchemaNormalizer;
-use SuperAgent\Messages\AssistantMessage;
 use SuperAgent\Messages\Message;
 use SuperAgent\Providers\Capabilities\SupportsPromptCacheKey;
+use SuperAgent\Providers\Capabilities\SupportsReasoningEffort;
 use SuperAgent\Providers\Capabilities\SupportsSwarm;
 use SuperAgent\Providers\Capabilities\SupportsThinking;
+use SuperAgent\Providers\Concerns\ResolvesModelCapabilities;
 
 /**
  * Moonshot Kimi — Platform API.
  *
- * Native provider for the Kimi K2.6 family (and predecessors). Speaks the
- * OpenAI `/chat/completions` wire shape at the base level; vendor-specific
- * capabilities (Agent Swarm, Skills, Files/extract, Batches, context caching)
- * land in later phases as separate Capability interface implementations.
+ * Native provider for the Kimi K3 family — `kimi-k3.1-pro` (2026-10-23,
+ * the default), `kimi-k3.1-pro-highspeed`, `kimi-k3` — plus the Kimi Code
+ * subscription alias `kimi-for-coding`. Speaks the OpenAI
+ * `/chat/completions` wire shape; vendor-specific capabilities (Agent
+ * Swarm, Files/extract, Batches, context caching) are separate Capability
+ * implementations.
+ *
+ * K3.x request rules (catalog: `thinking_always_on`, `effort_levels`,
+ * `preserved_thinking`, `no_sampling_params`):
+ *   - Thinking is always on and there is no `thinking` parameter; the
+ *     only dial is top-level `reasoning_effort` low | high | max (API
+ *     default max).
+ *   - The full assistant message, `reasoning_content` included, must be
+ *     sent back on the next turn (preserved thinking).
+ *   - temperature / top_p / n / presence_penalty / frequency_penalty are
+ *     fixed — they are omitted from the request.
+ *   - `tool_choice: "required"` and strict `json_schema` response formats
+ *     pass straight through.
+ *   - Image input must be base64 or an `ms://` file id (upload with
+ *     KimiMediaUploadTool); public image URLs are rejected upstream.
  *
  * Regions:
  *   - `intl` (default) → api.moonshot.ai            — international, API key
@@ -44,8 +60,13 @@ use SuperAgent\Providers\Capabilities\SupportsThinking;
  * backend can attribute our traffic consistently regardless of which
  * region we hit. See `DeviceIdentity::kimiHeaders()`.
  */
-class KimiProvider extends ChatCompletionsProvider implements SupportsPromptCacheKey, SupportsSwarm, SupportsThinking
+class KimiProvider extends ChatCompletionsProvider implements SupportsPromptCacheKey, SupportsSwarm, SupportsThinking, SupportsReasoningEffort
 {
+    use ResolvesModelCapabilities;
+
+    /** Effort dial for K3.x ids the catalog does not list. */
+    private const K3_EFFORT_LEVELS = ['low', 'high', 'max'];
+
     /**
      * Kimi's session-level prompt cache is opt-in via `prompt_cache_key`.
      * Passing a stable session id lets Moonshot transparently cache the
@@ -62,30 +83,20 @@ class KimiProvider extends ChatCompletionsProvider implements SupportsPromptCach
     }
 
     /**
-     * Kimi activates thinking on the SAME model via two request fields:
+     * K3.x thinks on every request and has no `thinking` parameter, so
+     * there is nothing to add — the server default effort (max) applies;
+     * use `reasoning_effort` to lower it.
      *
-     *   - `reasoning_effort`: "low" | "medium" | "high" (top-level field)
-     *   - `thinking: {type: "enabled"}`               (top-level field;
-     *     sent via OpenAI SDK's `extra_body` in Python, but over-the-wire
-     *     it lands at the top level of the chat/completions payload)
-     *
-     * Reference: Moonshot's kimi-cli (packages/kosong/.../chat_provider/kimi.py)
-     * uses `with_thinking(effort)` that sets both fields. The earlier
-     * assumption that Kimi required a `kimi-k2-thinking-preview` model
-     * variant was incorrect — Moonshot never published such a model id;
-     * thinking is a per-request toggle on the standard K2 family.
-     *
-     * Budget→effort mapping (tuned against Moonshot's published effort
-     * tiers; the caller passes a token budget which we bucket):
-     *   - budget < 2000            → "low"
-     *   - budget ≤ 8000 (default 4000 lands here) → "medium"
-     *   - budget > 8000            → "high"
-     *
-     * If the caller passes 0 or negative, we still emit "low" + enabled —
-     * the adapter only reaches this method when thinking is wanted.
+     * Models that still take the toggle (`kimi-for-coding`, whose backing
+     * model is unpublished) get `thinking: {type: enabled}` plus an effort
+     * bucketed from the budget: < 2000 → low, ≤ 8000 → medium, else high.
      */
     public function thinkingRequestFragment(int $budgetTokens): array
     {
+        if ($this->thinkingAlwaysOn($this->model)) {
+            return [];
+        }
+
         $effort = match (true) {
             $budgetTokens < 2000   => 'low',
             $budgetTokens <= 8000  => 'medium',
@@ -99,7 +110,47 @@ class KimiProvider extends ChatCompletionsProvider implements SupportsPromptCach
     }
 
     /**
-     * Submit a Kimi K2.6 Agent Swarm job.
+     * K3.x: snap onto low | high | max (medium → high, xhigh → max).
+     * Thinking cannot be switched off there, so `off` degrades to `low`.
+     * Toggle models: `off` sends `thinking: {type: disabled}`; other values
+     * enable thinking with low | medium | high.
+     *
+     * @return array<string, mixed>
+     */
+    public function reasoningEffortFragment(string $effort): array
+    {
+        return $this->effortFragmentFor($this->model, $effort);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function effortFragmentFor(string $model, string $effort): array
+    {
+        if ($this->thinkingAlwaysOn($model)) {
+            $requested = self::isEffortOff($effort) ? 'low' : $effort;
+            $level = self::snapEffort($requested, $this->effortLevelsFor($model, self::K3_EFFORT_LEVELS));
+            return $level === null ? [] : ['reasoning_effort' => $level];
+        }
+
+        if (self::isEffortOff($effort)) {
+            return ['thinking' => ['type' => 'disabled']];
+        }
+        $level = self::snapEffort($effort, ['low', 'medium', 'high']);
+        return $level === null ? [] : ['reasoning_effort' => $level, 'thinking' => ['type' => 'enabled']];
+    }
+
+    /**
+     * Catalog `thinking_always_on`; ids the catalog does not know fall back
+     * to the K3 family prefix.
+     */
+    public function thinkingAlwaysOn(string $model): bool
+    {
+        return $this->capabilityFlag($model, 'thinking_always_on', str_starts_with(strtolower($model), 'kimi-k3'));
+    }
+
+    /**
+     * Submit a Kimi Agent Swarm job.
      *
      * NOTE: Moonshot has announced Agent Swarm (300 sub-agents / 4000 step
      * coordination) but the public REST schema is not yet published as of
@@ -204,7 +255,7 @@ class KimiProvider extends ChatCompletionsProvider implements SupportsPromptCach
 
     protected function defaultModel(): string
     {
-        return 'kimi-k3';
+        return 'kimi-k3.1-pro';
     }
 
     /**
@@ -300,55 +351,49 @@ class KimiProvider extends ChatCompletionsProvider implements SupportsPromptCach
 
     /**
      * Round-trip the model's reasoning back to Moonshot as
-     * `reasoning_content`. The base OpenAIChatEncoder drops `thinking`
-     * blocks (correct for OpenAI proper); Kimi keeps its chain-of-thought
-     * coherent across a think → tool-call → think sequence when prior
-     * reasoning is replayed. Mirrors the DeepSeek V4 / R-series path and
-     * Moonshot kimi-code's own message conversion.
+     * `reasoning_content`. K3.x requires the full assistant message on the
+     * next turn (preserved thinking); for the other models it keeps the
+     * chain of thought coherent across think → tool-call → think.
      *
      * @param Message[] $messages
      * @return list<array<string, mixed>>
      */
     public function formatMessages(array $messages): array
     {
-        $encoder = new OpenAIChatEncoder();
-        $out = [];
-        foreach ($messages as $m) {
-            $entries = $encoder->encode([$m]);
-            if ($m instanceof AssistantMessage && $entries !== []) {
-                $reasoning = $this->extractReasoning($m);
-                if ($reasoning !== '') {
-                    // The encoder emits exactly one entry per AssistantMessage.
-                    $entries[0]['reasoning_content'] = $reasoning;
-                }
-            }
-            foreach ($entries as $e) {
-                $out[] = $e;
-            }
-        }
-        return $out;
+        return $this->encodeWithReasoningReplay($messages);
     }
 
     /**
-     * Explicitly turn thinking OFF on a reasoning-capable model. The
-     * capability dispatch only ever asks for thinking-ON
-     * (thinkingRequestFragment), so the only way to force the model out of
-     * reasoning mode is to send `thinking: {type: "disabled"}` ourselves.
-     * Honour an explicit `reasoning_effort: off|none|disabled` or
-     * `thinking: false` option; otherwise leave the body untouched so the
-     * model keeps its default.
+     * Direct knobs:
+     *
+     *   $options['reasoning_effort'] — see reasoningEffortFragment()
+     *   $options['thinking'] = false — disable thinking (toggle models only;
+     *                                  ignored on K3.x, where it is always on)
+     *
+     * K3.x also drops the fixed sampling knobs (temperature, top_p, n,
+     * presence/frequency penalty) the base body adds. Runs before the
+     * feature dispatcher, which on K3.x adds no thinking field either.
      *
      * @param array<string, mixed> $body
      * @param array<string, mixed> $options
      */
     protected function customizeRequestBody(array &$body, array $options): void
     {
-        $effort = $options['reasoning_effort'] ?? null;
-        $effortOff = is_string($effort)
-            && in_array(strtolower(trim($effort)), ['off', 'none', 'disabled', 'false'], true);
-        $thinkingOff = array_key_exists('thinking', $options) && $options['thinking'] === false;
+        $model = (string) ($body['model'] ?? $this->model);
+        $alwaysOn = $this->thinkingAlwaysOn($model);
 
-        if ($effortOff || $thinkingOff) {
+        if ($this->capabilityFlag($model, 'no_sampling_params', $alwaysOn)) {
+            self::stripSamplingParams($body);
+        }
+
+        if (isset($options['reasoning_effort']) && is_string($options['reasoning_effort'])) {
+            foreach ($this->effortFragmentFor($model, $options['reasoning_effort']) as $k => $v) {
+                $body[$k] = $v;
+            }
+            return;
+        }
+
+        if (! $alwaysOn && array_key_exists('thinking', $options) && $options['thinking'] === false) {
             $body['thinking'] = ['type' => 'disabled'];
             unset($body['reasoning_effort']);
         }

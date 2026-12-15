@@ -22,7 +22,7 @@ $config = Config::fromArray([
     'provider' => [
         'type' => 'anthropic',
         'api_key' => $_ENV['ANTHROPIC_API_KEY'],
-        'model' => 'claude-3-haiku-20240307',
+        'model' => 'claude-haiku-5-5',
     ],
     'tools' => ToolRegistry::getInstance()->getAllTools(),
     'streaming' => true,

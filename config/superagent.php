@@ -56,11 +56,11 @@ return [
         // Override the band → (provider, model) map. Anything missing
         // falls back to ModelTierMap::defaults().
         'tier_map' => [
-            // 'trivial'  => ['provider' => 'anthropic', 'model' => 'claude-haiku-4-5-20251001'],
+            // 'trivial'  => ['provider' => 'anthropic', 'model' => 'claude-haiku-5-5'],
             // 'easy'     => ['provider' => 'deepseek',  'model' => 'deepseek-flash'],
-            // 'moderate' => ['provider' => 'anthropic', 'model' => 'claude-sonnet-4-6'],
+            // 'moderate' => ['provider' => 'anthropic', 'model' => 'claude-sonnet-5-5'],
             // 'hard'     => ['provider' => 'deepseek',  'model' => 'deepseek-v4-pro'],
-            // 'expert'   => ['provider' => 'anthropic', 'model' => 'claude-opus-4-8'],
+            // 'expert'   => ['provider' => 'anthropic', 'model' => 'claude-opus-5-5'],
         ],
     ],
 
@@ -99,7 +99,7 @@ return [
         // Reusable persona templates, merged over the built-ins and any
         // resources/flows/personas/*.yaml. Example:
         // 'personas' => [
-        //     'analyst' => ['system' => '...', 'provider' => 'openai', 'model' => 'gpt-5'],
+        //     'analyst' => ['system' => '...', 'provider' => 'openai', 'model' => 'gpt-6.3-astra'],
         // ],
         'personas' => [],
     ],
@@ -180,7 +180,7 @@ return [
     | Default Model
     |--------------------------------------------------------------------------
     */
-    'default_model' => env('SUPERAGENT_MODEL', 'claude-sonnet-4-6-20250627'),
+    'default_model' => env('SUPERAGENT_MODEL', 'claude-sonnet-5-5'),
 
     /*
     |--------------------------------------------------------------------------
@@ -192,10 +192,10 @@ return [
     | in that family, so you only need to add entries here for overrides
     | or custom model names.
     |
-    | Example: ['my-fast' => 'claude-haiku-4-5-20251001']
+    | Example: ['my-fast' => 'claude-haiku-5-5']
     */
     'model_aliases' => [
-        // 'my-fast' => 'claude-haiku-4-5-20251001',
+        // 'my-fast' => 'claude-haiku-5-5',
     ],
 
     /*
@@ -216,7 +216,7 @@ return [
         'openai' => [
             'api_key' => env('OPENAI_API_KEY'),
             'base_url' => env('OPENAI_BASE_URL', 'https://api.openai.com'),
-            'model' => env('OPENAI_MODEL', 'gpt-4o'),
+            'model' => env('OPENAI_MODEL', 'gpt-6.3-astra'),
             'max_tokens' => (int) env('OPENAI_MAX_TOKENS', 4096),
             'max_retries' => 3,
             'organization' => env('OPENAI_ORGANIZATION'),
@@ -225,7 +225,7 @@ return [
         'openrouter' => [
             'api_key' => env('OPENROUTER_API_KEY'),
             'base_url' => env('OPENROUTER_BASE_URL', 'https://openrouter.ai'),
-            'model' => env('OPENROUTER_MODEL', 'anthropic/claude-3-5-sonnet'),
+            'model' => env('OPENROUTER_MODEL', 'anthropic/claude-sonnet-5.5'),
             'max_tokens' => (int) env('OPENROUTER_MAX_TOKENS', 4096),
             'max_retries' => 3,
         ],
@@ -233,7 +233,7 @@ return [
         'ollama' => [
             'api_key' => env('OLLAMA_API_KEY', 'ollama'),
             'base_url' => env('OLLAMA_BASE_URL', 'http://localhost:11434'),
-            'model' => env('OLLAMA_MODEL', 'llama3'),
+            'model' => env('OLLAMA_MODEL', 'gemma4'),
             'max_tokens' => (int) env('OLLAMA_MAX_TOKENS', 4096),
             'max_retries' => 2,
         ],
@@ -344,7 +344,7 @@ return [
         // Auto-downgrade to fast model (Haiku) for pure tool-call turns, 40-60% cost saving
         'model_routing' => [
             'enabled' => env('SUPERAGENT_OPT_MODEL_ROUTING', true),
-            'fast_model' => env('SUPERAGENT_OPT_FAST_MODEL', 'claude-haiku-4-5-20251001'),
+            'fast_model' => env('SUPERAGENT_OPT_FAST_MODEL', 'claude-haiku-5-5'),
             'min_turns_before_downgrade' => (int) env('SUPERAGENT_OPT_ROUTING_MIN_TURNS', 2),
         ],
 
@@ -371,7 +371,7 @@ return [
         // Route simple queries to cheaper models based on content complexity analysis
         'query_complexity_routing' => [
             'enabled' => env('SUPERAGENT_OPT_QUERY_ROUTING', true),
-            'fast_model' => env('SUPERAGENT_OPT_QUERY_FAST_MODEL', 'claude-haiku-4-5-20251001'),
+            'fast_model' => env('SUPERAGENT_OPT_QUERY_FAST_MODEL', 'claude-haiku-5-5'),
             'max_simple_chars' => (int) env('SUPERAGENT_OPT_QUERY_MAX_CHARS', 200),
             'max_simple_words' => (int) env('SUPERAGENT_OPT_QUERY_MAX_WORDS', 40),
             'max_simple_newlines' => (int) env('SUPERAGENT_OPT_QUERY_MAX_NEWLINES', 2),
@@ -749,9 +749,9 @@ return [
         // Model tier hierarchy for downgrade path (most expensive first)
         // When omitted, auto-detected from default_provider (anthropic/openai)
         // 'tiers' => [
-        //     ['name' => 'opus',   'model' => 'claude-opus-4-20250514',   'input_cost' => 15.0, 'output_cost' => 75.0, 'priority' => 30],
-        //     ['name' => 'sonnet', 'model' => 'claude-sonnet-4-20250514', 'input_cost' => 3.0,  'output_cost' => 15.0, 'priority' => 20],
-        //     ['name' => 'haiku',  'model' => 'claude-haiku-4-5-20251001','input_cost' => 0.80, 'output_cost' => 4.0,  'priority' => 10],
+        //     ['name' => 'opus',   'model' => 'claude-opus-5-5',   'input_cost' => 4.0, 'output_cost' => 20.0, 'priority' => 30],
+        //     ['name' => 'sonnet', 'model' => 'claude-sonnet-5-5', 'input_cost' => 2.0, 'output_cost' => 10.0, 'priority' => 20],
+        //     ['name' => 'haiku',  'model' => 'claude-haiku-5-5',  'input_cost' => 0.10, 'output_cost' => 0.50, 'priority' => 10],
         // ],
     ],
 
@@ -889,12 +889,12 @@ return [
         'provider' => env('SUPERAGENT_BRIDGE_PROVIDER', 'openai'),
 
         // Default model when none specified in request
-        'default_model' => env('SUPERAGENT_BRIDGE_MODEL', 'gpt-4o'),
+        'default_model' => env('SUPERAGENT_BRIDGE_MODEL', 'gpt-6.3-astra'),
 
         // Model name mapping (inbound model → backend model)
         // Models not in this map are passed through unchanged
         'model_map' => [
-            // 'gpt-4o' => 'some-other-model',
+            // 'gpt-6.3-astra' => 'some-other-model',
         ],
 
         // Max output tokens

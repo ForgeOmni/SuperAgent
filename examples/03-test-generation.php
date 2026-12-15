@@ -70,7 +70,7 @@ $config = Config::fromArray([
     'provider' => [
         'type' => 'anthropic',
         'api_key' => $_ENV['ANTHROPIC_API_KEY'],
-        'model' => 'claude-3-sonnet-20240229',
+        'model' => 'claude-sonnet-5-5',
     ],
     'tools' => [
         new ReadFileTool(),

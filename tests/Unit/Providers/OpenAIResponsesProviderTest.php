@@ -109,38 +109,37 @@ class OpenAIResponsesProviderTest extends TestCase
         $this->assertSame('high', $body['reasoning']['effort']);
     }
 
-    public function test_default_model_is_gpt_6_astra(): void
+    public function test_default_model_is_gpt_6_3_astra(): void
     {
         $p = new OpenAIResponsesProvider(['api_key' => 'sk-test']);
-        $this->assertSame('gpt-6-astra', $p->getModel());
+        $this->assertSame('gpt-6.3-astra', $p->getModel());
     }
 
     public function test_effort_normalized_per_generation(): void
     {
-        // GPT-5.6 retired `minimal` and added `none` + `max`.
-        $p56 = new OpenAIResponsesProvider(['api_key' => 'sk-test']);
-        $body = $this->invokeBuild($p56, [new UserMessage('hi')], [], null, [
+        // GPT-6.3 Astra (default): low…max, `minimal`/`none` land on low.
+        $astra = new OpenAIResponsesProvider(['api_key' => 'sk-test']);
+        $body = $this->invokeBuild($astra, [new UserMessage('hi')], [], null, [
             'reasoning' => ['effort' => 'minimal'],
         ]);
         $this->assertSame('low', $body['reasoning']['effort']);
 
-        $body = $this->invokeBuild($p56, [new UserMessage('hi')], [], null, [
+        $body = $this->invokeBuild($astra, [new UserMessage('hi')], [], null, [
             'reasoning' => ['effort' => 'max'],
         ]);
         $this->assertSame('max', $body['reasoning']['effort']);
 
-        // Pre-5.6 models keep the minimal…xhigh dial: max clamps to xhigh,
-        // none maps back to minimal.
-        $p5 = new OpenAIResponsesProvider(['api_key' => 'sk-test', 'model' => 'gpt-5']);
-        $body = $this->invokeBuild($p5, [new UserMessage('hi')], [], null, [
+        // GPT-5.5: low…xhigh — max clamps to xhigh, none to low.
+        $p55 = new OpenAIResponsesProvider(['api_key' => 'sk-test', 'model' => 'gpt-5.5']);
+        $body = $this->invokeBuild($p55, [new UserMessage('hi')], [], null, [
             'reasoning' => ['effort' => 'max'],
         ]);
         $this->assertSame('xhigh', $body['reasoning']['effort']);
 
-        $body = $this->invokeBuild($p5, [new UserMessage('hi')], [], null, [
+        $body = $this->invokeBuild($p55, [new UserMessage('hi')], [], null, [
             'reasoning' => ['effort' => 'none'],
         ]);
-        $this->assertSame('minimal', $body['reasoning']['effort']);
+        $this->assertSame('low', $body['reasoning']['effort']);
     }
 
     public function test_flat_reasoning_effort_option_supported(): void
@@ -468,10 +467,10 @@ SSE;
     {
         $p = new OpenAIResponsesProvider([
             'api_key'  => 'azure-key',
-            'base_url' => 'https://my-resource.openai.azure.com/openai/deployments/gpt-5',
+            'base_url' => 'https://my-resource.openai.azure.com/openai/deployments/gpt-6.3-astra',
         ]);
         $this->assertStringStartsWith(
-            'https://my-resource.openai.azure.com/openai/deployments/gpt-5/openai/responses?api-version=',
+            'https://my-resource.openai.azure.com/openai/deployments/gpt-6.3-astra/openai/responses?api-version=',
             $this->readRequestUrl($p),
         );
     }

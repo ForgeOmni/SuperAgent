@@ -16,17 +16,15 @@ use SuperAgent\Messages\UserMessage;
  *
  * Wire shape is OpenAI-Chat-Completions-shaped almost verbatim —
  * assistant emits `tool_calls[]`, tool results come back as separate
- * `role:tool` entries with `tool_call_id` correlation. The two
- * material differences from family B that justify a dedicated encoder
- * rather than aliasing OpenAIChatEncoder:
+ * `role:tool` entries with `tool_call_id` correlation. Notes on how it
+ * relates to family B (OpenAIChatEncoder):
  *
- *   - DashScope's `enable_thinking` / `thinking_budget` reasoning
- *     output is one-way (server → client). There is no wire field to
- *     feed signed reasoning back in, so the encoder drops thinking
- *     blocks the same way OpenAIChatEncoder does — but the dropped
- *     content gets re-derived from `AssistantMessage::$metadata` if
- *     the conversation is later handed back to a Qwen-Native target
- *     (P5 wires that path).
+ *   - The encoder is model-agnostic, so it drops thinking blocks the
+ *     same way OpenAIChatEncoder does. Models with preserved thinking
+ *     (Qwen4-Max: `preserve_thinking`, on by default) need the prior
+ *     reasoning back verbatim as `reasoning_content`; QwenNativeProvider
+ *     re-attaches it after encoding, gated on the catalog's
+ *     `preserved_thinking` capability.
  *   - Empty assistant content alongside tool_calls is emitted as the
  *     empty string, not null. DashScope's earlier API revisions
  *     reject `content: null` outright; using `""` is the wire-safe

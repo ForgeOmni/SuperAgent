@@ -22,9 +22,9 @@ $autopilot = new CostAutopilot(
     new BudgetConfig(maxUsd: 10.00),
     [
         // Default tier
-        new ModelTier(name: 'premium',  model: 'claude-opus-4-7',    inputPer1k: 0.015, outputPer1k: 0.075),
-        new ModelTier(name: 'mid',      model: 'claude-sonnet-4-6',  inputPer1k: 0.003, outputPer1k: 0.015),
-        new ModelTier(name: 'budget',   model: 'claude-haiku-4-5',   inputPer1k: 0.001, outputPer1k: 0.005),
+        new ModelTier(name: 'premium',  model: 'claude-opus-5-5',    inputPer1k: 0.004,  outputPer1k: 0.020),
+        new ModelTier(name: 'mid',      model: 'claude-sonnet-5-5',  inputPer1k: 0.002,  outputPer1k: 0.010),
+        new ModelTier(name: 'budget',   model: 'claude-haiku-5-5',   inputPer1k: 0.0001, outputPer1k: 0.0005),
     ],
     [
         // At 30% of budget, downshift to mid tier

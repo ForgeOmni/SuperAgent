@@ -24,7 +24,7 @@ class AnthropicProviderOAuthTest extends TestCase
         $p = new AnthropicProvider([
             'auth_mode' => 'oauth',
             'access_token' => 'sk-ant-oat01-TOKEN',
-            'model' => 'claude-sonnet-4-5',
+            'model' => 'claude-sonnet-5-5',
         ]);
 
         $headers = $this->clientHeaders($p);
@@ -38,7 +38,7 @@ class AnthropicProviderOAuthTest extends TestCase
     {
         $p = new AnthropicProvider([
             'api_key' => 'sk-ant-api03-PLAIN',
-            'model' => 'claude-sonnet-4-5',
+            'model' => 'claude-sonnet-5-5',
         ]);
 
         $headers = $this->clientHeaders($p);
@@ -76,7 +76,7 @@ class AnthropicProviderOAuthTest extends TestCase
         ]);
 
         $body = $this->buildBody($p);
-        $this->assertSame('claude-opus-5', $body['model']);
+        $this->assertSame('claude-opus-5-5', $body['model']);
     }
 
     public function test_legacy_model_not_rewritten_under_api_key(): void
@@ -94,9 +94,9 @@ class AnthropicProviderOAuthTest extends TestCase
         $p = new AnthropicProvider([
             'auth_mode' => 'oauth',
             'access_token' => 't',
-            'model' => 'claude-sonnet-4-5',
+            'model' => 'claude-sonnet-5-5',
         ]);
-        $this->assertSame('claude-sonnet-4-5', $this->buildBody($p)['model']);
+        $this->assertSame('claude-sonnet-5-5', $this->buildBody($p)['model']);
     }
 
     public function test_claude_2_rewritten(): void
@@ -106,7 +106,7 @@ class AnthropicProviderOAuthTest extends TestCase
             'access_token' => 't',
             'model' => 'claude-2.1',
         ]);
-        $this->assertSame('claude-opus-5', $this->buildBody($p)['model']);
+        $this->assertSame('claude-opus-5-5', $this->buildBody($p)['model']);
     }
 
     public function test_oauth_injects_identity_system_block_when_user_prompt_provided(): void
@@ -114,7 +114,7 @@ class AnthropicProviderOAuthTest extends TestCase
         $p = new AnthropicProvider([
             'auth_mode' => 'oauth',
             'access_token' => 't',
-            'model' => 'claude-sonnet-4-5',
+            'model' => 'claude-sonnet-5-5',
         ]);
 
         $body = $this->buildBody($p, systemPrompt: 'You are a helpful coding assistant.');
@@ -132,7 +132,7 @@ class AnthropicProviderOAuthTest extends TestCase
         $p = new AnthropicProvider([
             'auth_mode' => 'oauth',
             'access_token' => 't',
-            'model' => 'claude-sonnet-4-5',
+            'model' => 'claude-sonnet-5-5',
         ]);
 
         $prefixed = "You are Claude Code, Anthropic's official CLI for Claude.\n\nAnd also helpful.";
@@ -146,7 +146,7 @@ class AnthropicProviderOAuthTest extends TestCase
         $p = new AnthropicProvider([
             'auth_mode' => 'oauth',
             'access_token' => 't',
-            'model' => 'claude-sonnet-4-5',
+            'model' => 'claude-sonnet-5-5',
         ]);
 
         $body = $this->buildBody($p, systemPrompt: null);
@@ -163,7 +163,7 @@ class AnthropicProviderOAuthTest extends TestCase
     {
         $p = new AnthropicProvider([
             'api_key' => 'sk',
-            'model' => 'claude-sonnet-4-5',
+            'model' => 'claude-sonnet-5-5',
         ]);
         $body = $this->buildBody($p, systemPrompt: 'Plain prompt.');
         $this->assertSame('Plain prompt.', $body['system']);

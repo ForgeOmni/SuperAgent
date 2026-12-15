@@ -14,7 +14,7 @@ class ModelsController
         $models = array_keys(config('superagent.bridge.model_aliases', []));
 
         // Always include the default model
-        $defaultModel = config('superagent.bridge.default_model', 'gpt-4o');
+        $defaultModel = config('superagent.bridge.default_model', 'gpt-6.3-astra');
         if (! in_array($defaultModel, $models, true)) {
             $models[] = $defaultModel;
         }

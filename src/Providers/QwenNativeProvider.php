@@ -42,19 +42,26 @@ use SuperAgent\Tools\Tool;
  * The body shape is vendor-specific and does NOT follow `/chat/completions`:
  *
  *     {
- *       "model": "qwen3.6-max-preview",
+ *       "model": "qwen4-max",
  *       "input":  { "messages": [...] },
  *       "parameters": {
  *         "result_format": "message",
  *         "incremental_output": true,
  *         "enable_thinking": true|false,
- *         "thinking_budget": 4000,
+ *         "preserve_thinking": true|false,
+ *         "thinking_budget": 131072,
+ *         "reasoning_effort": "low"|"high"|"xhigh",
  *         "enable_code_interpreter": true|false,
  *         "tools": [...],
  *         "tool_choice": "auto"|"none"|{...},
  *         "parallel_tool_calls": true
  *       }
  *     }
+ *
+ * Qwen4-Max (the default) keeps thinking on and preserves it across turns
+ * by default; prior reasoning is replayed as `reasoning_content` on
+ * assistant messages for models whose catalog entry says
+ * `preserved_thinking`, and must go back verbatim (it can be encrypted).
  *
  * Streaming is opt-in via the `X-DashScope-SSE: enable` request header plus
  * `parameters.incremental_output = true`; the SSE frame shape matches
@@ -68,6 +75,8 @@ use SuperAgent\Tools\Tool;
  */
 class QwenNativeProvider implements LLMProvider, SupportsThinking, SupportsCodeInterpreter
 {
+    use Concerns\ResolvesModelCapabilities;
+
     public function thinkingRequestFragment(int $budgetTokens): array
     {
         // DashScope native puts thinking knobs inside the `parameters` sub-object,
@@ -105,7 +114,7 @@ class QwenNativeProvider implements LLMProvider, SupportsThinking, SupportsCodeI
         $this->apiKey = $apiKey;
 
         $this->region = $config['region'] ?? 'intl';
-        $this->model = $config['model'] ?? 'qwen3.6-max-preview';
+        $this->model = $config['model'] ?? 'qwen4-max';
         $this->maxTokens = (int) ($config['max_tokens'] ?? 8192);
         $this->maxRetries = (int) ($config['max_retries'] ?? 3);
 
@@ -228,6 +237,25 @@ class QwenNativeProvider implements LLMProvider, SupportsThinking, SupportsCodeI
             $parameters['enable_thinking'] = true;
             if (isset($options['thinking_budget'])) {
                 $parameters['thinking_budget'] = (int) $options['thinking_budget'];
+            }
+        }
+
+        if (isset($options['preserve_thinking'])) {
+            $parameters['preserve_thinking'] = (bool) $options['preserve_thinking'];
+        }
+
+        // Effort dial (Qwen4-Max: low | high | xhigh) — snapped onto the
+        // model's catalog `effort_levels`; `off` disables thinking.
+        if (isset($options['reasoning_effort']) && is_string($options['reasoning_effort'])) {
+            $effort = $options['reasoning_effort'];
+            if (self::isEffortOff($effort)) {
+                $parameters['enable_thinking'] = false;
+            } else {
+                $level = self::snapEffort($effort, $this->effortLevelsFor((string) ($options['model'] ?? $this->model), []));
+                if ($level !== null) {
+                    $parameters['enable_thinking'] = true;
+                    $parameters['reasoning_effort'] = $level;
+                }
             }
         }
 
@@ -423,11 +451,7 @@ class QwenNativeProvider implements LLMProvider, SupportsThinking, SupportsCodeI
             );
         }
 
-        yield new AssistantMessage(
-            content: $content,
-            usage: $usage,
-            stopReason: $stopReason ?? StopReason::EndTurn,
-        );
+        yield self::assistantMessage($content, $usage, $stopReason ?? StopReason::EndTurn);
     }
 
     protected function mapStopReason(string $finishReason): StopReason
@@ -442,8 +466,40 @@ class QwenNativeProvider implements LLMProvider, SupportsThinking, SupportsCodeI
 
     public function formatMessages(array $messages): array
     {
-        return (new \SuperAgent\Conversation\Transcoder())
+        $wire = (new \SuperAgent\Conversation\Transcoder())
             ->encode($messages, \SuperAgent\Conversation\WireFamily::DashScope);
+
+        if (! $this->capabilityFlag($this->model, 'preserved_thinking', str_starts_with(strtolower($this->model), 'qwen4-max'))) {
+            return $wire;
+        }
+
+        // Preserved thinking: re-attach each assistant turn's reasoning,
+        // verbatim, as `reasoning_content`. The encoder emits assistant
+        // entries in message order, so walk the two lists in step.
+        $reasoning = [];
+        foreach ($messages as $m) {
+            if ($m instanceof AssistantMessage) {
+                $parts = [];
+                foreach ($m->content as $block) {
+                    if ($block->type === 'thinking' && $block->thinking !== null && $block->thinking !== '') {
+                        $parts[] = $block->thinking;
+                    }
+                }
+                $reasoning[] = implode('', $parts);
+            }
+        }
+        $i = 0;
+        foreach ($wire as &$entry) {
+            if (($entry['role'] ?? null) !== 'assistant') {
+                continue;
+            }
+            $text = $reasoning[$i++] ?? '';
+            if ($text !== '') {
+                $entry['reasoning_content'] = $text;
+            }
+        }
+        unset($entry);
+        return $wire;
     }
 
     public function formatTools(array $tools): array
@@ -472,5 +528,17 @@ class QwenNativeProvider implements LLMProvider, SupportsThinking, SupportsCodeI
     public function getRegion(): string
     {
         return $this->region;
+    }
+
+    /**
+     * @param list<ContentBlock> $content
+     */
+    private static function assistantMessage(array $content, ?Usage $usage, StopReason $stopReason): AssistantMessage
+    {
+        $message = new AssistantMessage();
+        $message->content = $content;
+        $message->usage = $usage;
+        $message->stopReason = $stopReason;
+        return $message;
     }
 }

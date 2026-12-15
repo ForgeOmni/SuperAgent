@@ -113,8 +113,7 @@ class AgentTool extends Tool
                 ],
                 'model' => [
                     'type' => 'string',
-                    'description' => 'Optional model override for this agent',
-                    'enum' => ['claude-3-opus', 'claude-3-sonnet', 'claude-3-haiku', 'gpt-4', 'gpt-3.5-turbo'],
+                    'description' => 'Optional model override for this agent: a model id, or a family alias such as opus, sonnet, haiku or fable (resolves to the newest model in that family)',
                 ],
                 'mode' => [
                     'type' => 'string',

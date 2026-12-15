@@ -40,18 +40,9 @@ class CostTracker
      */
     private function loadModelPricing(): void
     {
-        // Default pricing per 1M tokens (in USD)
-        $this->modelPricing = Config::get('superagent.telemetry.model_pricing', [
-            'claude-3-opus' => ['input' => 15.0, 'output' => 75.0],
-            'claude-3-sonnet' => ['input' => 3.0, 'output' => 15.0],
-            'claude-3-haiku' => ['input' => 0.25, 'output' => 1.25],
-            'claude-3.5-sonnet' => ['input' => 3.0, 'output' => 15.0],
-            'gpt-4' => ['input' => 30.0, 'output' => 60.0],
-            'gpt-4-turbo' => ['input' => 10.0, 'output' => 30.0],
-            'gpt-3.5-turbo' => ['input' => 0.5, 'output' => 1.5],
-            'gemini-pro' => ['input' => 0.5, 'output' => 1.5],
-            'gemini-ultra' => ['input' => 7.0, 'output' => 21.0],
-        ]);
+        // Per-1M-token overrides (USD) from config. Models not listed here are
+        // priced by CostCalculator, which reads the bundled model catalog.
+        $this->modelPricing = (array) Config::get('superagent.telemetry.model_pricing', []);
     }
 
     /**
@@ -167,10 +158,13 @@ class CostTracker
             }
         }
 
-        // Default to zero cost if model not found
+        // Otherwise use the shared price list (catalog first, then the
+        // CostCalculator fallback table), including long-context tiers.
         if (!$pricing) {
-            logger()->warning("Unknown model for cost calculation: {$model}");
-            return 0.0;
+            return round(\SuperAgent\CostCalculator::calculate(
+                $model,
+                new \SuperAgent\Messages\Usage($inputTokens, $outputTokens),
+            ), 6);
         }
 
         $inputCost = ($inputTokens / 1_000_000) * $pricing['input'];

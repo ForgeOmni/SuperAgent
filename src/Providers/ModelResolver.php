@@ -42,6 +42,15 @@ class ModelResolver
      */
     protected static array $customAliases = [];
 
+    /**
+     * Version-specific aliases (e.g. "opus-5", "fable-5.1") → one model id.
+     * Unlike family aliases they do not move when a newer model lands in the
+     * family: "opus-5" keeps meaning Opus 5 after Opus 5.5 ships.
+     *
+     * @var array<string, string>
+     */
+    protected static array $pinnedAliases = [];
+
     protected static bool $initialized = false;
 
     /**
@@ -86,6 +95,11 @@ class ModelResolver
         // 1. Custom aliases take absolute precedence
         if (isset(static::$customAliases[$key])) {
             return static::$customAliases[$key];
+        }
+
+        // 1b. Version-specific alias — always the same model
+        if (isset(static::$pinnedAliases[$key])) {
+            return static::$pinnedAliases[$key];
         }
 
         // 2. Exact model id — never rewrite an id the registry or the catalog
@@ -163,7 +177,7 @@ class ModelResolver
     /**
      * Register a known model into the family registry.
      *
-     * @param string      $modelId  Full model ID (e.g., "claude-opus-4-20250514")
+     * @param string      $modelId  Full model ID (e.g., "claude-opus-5-5")
      * @param string      $family   Family key (e.g., "opus")
      * @param string[]    $aliases  Additional aliases for this family
      * @param int         $date     Version date as YYYYMMDD (0 if undated)
@@ -187,6 +201,19 @@ class ModelResolver
         // Register additional aliases
         foreach ($aliases as $alias) {
             static::$aliasToFamily[strtolower($alias)] = $family;
+        }
+    }
+
+    /**
+     * Register version-specific aliases for one model. They resolve to that
+     * model even after a newer model joins its family.
+     *
+     * @param string[] $aliases
+     */
+    public static function pin(string $modelId, array $aliases): void
+    {
+        foreach ($aliases as $alias) {
+            static::$pinnedAliases[strtolower($alias)] = $modelId;
         }
     }
 
@@ -259,6 +286,7 @@ class ModelResolver
         $key = strtolower(trim($model));
 
         return isset(static::$customAliases[$key])
+            || isset(static::$pinnedAliases[$key])
             || isset(static::$aliasToFamily[$key])
             || static::fuzzyMatchFamily($key) !== null;
     }
@@ -290,6 +318,7 @@ class ModelResolver
         static::$families = [];
         static::$aliasToFamily = [];
         static::$customAliases = [];
+        static::$pinnedAliases = [];
         static::$initialized = false;
         static::$warnedDeprecations = [];
     }
@@ -329,109 +358,92 @@ class ModelResolver
         static::$initialized = true;
 
         // ── Anthropic Claude ──────────────────────────────────────
+        //
+        // Only models Anthropic still serves (checked 2026-12-14). Retired
+        // and deprecated ids are not registered; the catalog no longer
+        // lists them either.
 
-        // Fable family (above the Opus tier). 5.1 (2026-09-01) is the
-        // current member and the bare `fable` alias target.
-        static::register('claude-fable-5-1', 'fable', [
-            'fable', 'claude-fable', 'fable-5-1', 'fable-5.1',
-        ], 20260901);
-        static::register('claude-fable-5', 'fable', [
-            'fable-5',
-        ], 20260601);
+        // Family aliases ("opus", "claude-opus", …) track the newest model in
+        // the family; version aliases ("opus-5", "fable-5.1", …) are pinned.
 
-        // Opus family
-        static::register('claude-opus-5', 'opus', [
-            'opus-5', 'opus5',
-        ], 20260715);
+        // Fable family (above the Opus tier) — 5.2 is the bare `fable` target.
+        static::register('claude-fable-5-2', 'fable', ['fable', 'claude-fable'], 20261109);
+        static::pin('claude-fable-5-2', ['fable-5-2', 'fable-5.2']);
+        static::register('claude-fable-5-1', 'fable', [], 20260901);
+        static::pin('claude-fable-5-1', ['fable-5-1', 'fable-5.1']);
+        static::register('claude-fable-5', 'fable', [], 20260601);
+        static::pin('claude-fable-5', ['fable-5']);
+
+        // Opus family — 5.5 (2026-09-22) is the bare `opus` target.
+        static::register('claude-opus-5-5', 'opus', ['claude-opus'], 20260922);
+        static::pin('claude-opus-5-5', ['opus-5-5', 'opus-5.5', 'opus5.5']);
+        static::register('claude-opus-5', 'opus', [], 20260724);
+        static::pin('claude-opus-5', ['opus-5', 'opus5']);
         static::register('claude-opus-4-8', 'opus', [], 20260528);
-        static::register('claude-opus-4-20250514', 'opus', [
-            'claude-opus', 'claude-opus-4',
-        ], 20250514);
-        static::register('claude-3-opus-20240229', 'opus', [], 20240229);
+        static::pin('claude-opus-4-8', ['claude-opus-4']);
+        static::register('claude-opus-4-7', 'opus', [], 20260416);
+        static::register('claude-opus-4-6', 'opus', [], 20260205);
 
-        // Sonnet family
-        static::register('claude-sonnet-5', 'sonnet', [
-            'claude-sonnet-5', 'sonnet-5', 'sonnet5',
-        ], 20260615);
-        static::register('claude-sonnet-4-20250514', 'sonnet', [
-            'claude-sonnet', 'claude-sonnet-4',
-        ], 20250514);
-        static::register('claude-3-5-sonnet-20241022', 'sonnet', [
-            'claude-3.5-sonnet', 'claude-3-5-sonnet',
-        ], 20241022);
-        static::register('claude-3-sonnet-20240229', 'sonnet', [], 20240229);
+        // Sonnet family — 5.5 (2026-09-28) is the bare `sonnet` target.
+        static::register('claude-sonnet-5-5', 'sonnet', ['claude-sonnet'], 20260928);
+        static::pin('claude-sonnet-5-5', ['sonnet-5-5', 'sonnet-5.5', 'sonnet5.5']);
+        static::register('claude-sonnet-5', 'sonnet', [], 20260615);
+        static::pin('claude-sonnet-5', ['sonnet-5', 'sonnet5']);
+        static::register('claude-sonnet-4-6', 'sonnet', [], 20260217);
+        static::pin('claude-sonnet-4-6', ['claude-sonnet-4']);
 
-        // Haiku family
-        static::register('claude-haiku-4-5-20251001', 'haiku', [
-            'claude-haiku', 'claude-haiku-4', 'claude-haiku-4.5',
-        ], 20251001);
-        static::register('claude-3-haiku-20240307', 'haiku', [
-            'claude-3-haiku',
-        ], 20240307);
+        // Haiku family — 5.5 (2026-10-07) is the bare `haiku` target.
+        static::register('claude-haiku-5-5', 'haiku', ['claude-haiku'], 20261007);
+        static::pin('claude-haiku-5-5', ['haiku-5-5', 'haiku-5.5']);
+        static::register('claude-haiku-4-5-20251001', 'haiku', [], 20251001);
+        static::pin('claude-haiku-4-5-20251001', ['claude-haiku-4', 'claude-haiku-4.5', 'claude-haiku-4-5']);
 
         // ── OpenAI ───────────────────────────────────────────────
 
-        // GPT-6 Astra (2026-09-03) is the frontier flagship and the bare
-        // `gpt-6` alias target; the 5.6 Sol/Terra/Luna tiers stay live.
-        static::register('gpt-6-astra', 'gpt-6', [
-            'gpt-6', 'gpt6', 'astra',
-        ], 20260903);
-        static::register('gpt-5.6-sol', 'gpt-5.6', [
-            'gpt-5.6', 'gpt5.6', 'sol',
-        ], 20260709);
+        // GPT-6.3 Astra (2026-12-11) is the frontier flagship and the bare
+        // `gpt-6` / `astra` target. Sol / Terra / Luna are separate tiers.
+        static::register('gpt-6.3-astra', 'gpt-6', ['gpt6', 'astra'], 20261211);
+        static::pin('gpt-6.3-astra', ['gpt-6.3']);
+        static::register('gpt-6.2-astra', 'gpt-6', [], 20261117);
+        static::register('gpt-6-astra', 'gpt-6', [], 20260903);
+        static::register('gpt-6.2-sol', 'gpt-sol', ['sol'], 20261117);
+        static::pin('gpt-6.2-sol', ['gpt-6.2']);
+        static::register('gpt-6.1-sol', 'gpt-sol', [], 20260929);
+        static::pin('gpt-6.1-sol', ['gpt-6.1']);
+        static::register('gpt-6-sol', 'gpt-sol', [], 20260922);
+        static::register('gpt-6.1-terra', 'gpt-terra', ['terra'], 20261026);
+        static::register('gpt-6-luna', 'gpt-luna', ['luna'], 20260922);
+        static::register('gpt-5.6-sol', 'gpt-5.6', ['gpt5.6'], 20260709);
 
-        // GPT-4o family
-        static::register('gpt-4o', 'gpt-4o', [
-            'gpt4', 'gpt4o',
-        ], 20240513);
-        static::register('gpt-4o-mini', 'gpt-4o-mini', [
-            'gpt4o-mini', 'gpt4-mini',
-        ], 20240718);
+        // ── Meta (Muse) ───────────────────────────────────────────
 
-        // GPT-3.5 family
-        static::register('gpt-3.5-turbo', 'gpt-3.5', [
-            'gpt35', 'gpt3.5', 'gpt-3.5-turbo',
-        ], 20230613);
-
-        // ── Meta (Muse Spark) ─────────────────────────────────────
-
-        // 1.3 (2026-09-02) is the current release and the bare `muse`
-        // alias target. Contributor ids are deliberately NOT aliased —
-        // that tier trains on your prompts, so it has to be asked for
-        // by name.
+        // Spark 1.3 stays the bare `muse` target (the agentic coding line);
+        // Wonder (frontier, preview) and Ember (low cost) are asked for by name.
         static::register('muse-spark-1.3', 'muse-spark', [
             'muse', 'muse-spark', 'spark',
         ], 20260902);
         static::register('muse-spark-1.2', 'muse-spark', [], 20260701);
         static::register('muse-spark-1.1', 'muse-spark', [], 20260501);
+        static::register('muse-wonder-1.0', 'muse-wonder', ['wonder'], 20261012);
+        static::register('muse-ember-1.1', 'muse-ember', ['ember'], 20261208);
+        static::register('muse-ember-1.0', 'muse-ember', [], 20261109);
 
         // ── Google Gemini ─────────────────────────────────────────
 
-        // 3.8 Flash (GA 2026-09-02) is the coding/agent flagship and the
-        // bare `gemini` alias target; the 2.0 line was retired 2026-06-01,
-        // so `gemini` must land on a live model even without a catalog.
-        static::register('gemini-3.8-flash', 'gemini-flash', [
-            'gemini', 'gemini-3.8', 'gemini-flash-latest',
-        ], 20260902);
-        static::register('gemini-3.7-flash', 'gemini-flash', [
-            'gemini-3.7',
-        ], 20260813);
-        static::register('gemini-3.5-flash', 'gemini-flash', [
-            'gemini-3.5',
-        ], 20260519);
-        static::register('gemini-2.0-flash', 'gemini-flash', [
-            'gemini-flash', 'gemini-2', 'gemini-2-flash',
-        ], 20250205);
-        static::register('gemini-1.5-flash', 'gemini-flash', [], 20240924);
+        // Gemini 4 Hydrogen (GA 2026-11-12) is Google's default
+        // general-purpose model and the bare `gemini` alias target.
+        static::register('gemini-4-hydrogen', 'gemini-4', ['gemini', 'hydrogen'], 20261112);
+        static::register('gemini-4-neon', 'gemini-4-neon', ['neon'], 20261118);
+        static::register('gemini-4-carbon', 'gemini-4-carbon', ['carbon'], 20261110);
 
-        static::register('gemini-3.1-pro-preview', 'gemini-pro', [
-            'gemini-pro', 'gemini-3.1-pro',
-        ], 20260219);
-        static::register('gemini-2.5-pro', 'gemini-pro', [
-            'gemini-2.5', 'gemini-2-5-pro',
-        ], 20250325);
-        static::register('gemini-1.5-pro', 'gemini-pro', [
-            'gemini-1-5-pro',
-        ], 20240924);
+        static::register('gemini-3.8-flash', 'gemini-flash', ['gemini-flash-latest'], 20260902);
+        static::pin('gemini-3.8-flash', ['gemini-3.8']);
+        static::register('gemini-3.6-flash', 'gemini-flash', [], 20260721);
+        static::pin('gemini-3.6-flash', ['gemini-3.6']);
+        static::register('gemini-3.5-flash-lite', 'gemini-flash-lite', [], 20260721);
+        static::register('gemini-3.1-flash-lite', 'gemini-flash-lite', [], 20260507);
+
+        static::register('gemini-3.1-pro-preview', 'gemini-pro', [], 20260219);
+        static::pin('gemini-3.1-pro-preview', ['gemini-3.1-pro']);
     }
 }

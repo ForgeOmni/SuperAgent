@@ -101,7 +101,7 @@ TXT;
 
     /**
      * @param LLMProvider $provider Flash-tier model recommended (e.g. gemini-3-flash-preview,
-     *                              claude-haiku-4-5, gpt-5-nano). The probe is one-shot per call;
+     *                              claude-haiku-5-5, gpt-6-luna). The probe is one-shot per call;
      *                              cost is dominated by the history window not the prompt.
      * @param int $checkInterval Initial interval. Narrowed dynamically as confidence rises.
      */

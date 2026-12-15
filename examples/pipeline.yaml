@@ -180,7 +180,7 @@ pipelines:
               parallel:
                 - name: claude-review
                   agent: reviewer
-                  model: claude-sonnet-4-20250514
+                  model: claude-sonnet-5-5
                   prompt: |
                     Review this code for logic bugs, edge cases, and code quality.
                     If everything looks good, respond with "LGTM".
@@ -188,7 +188,7 @@ pipelines:
 
                 - name: gpt-review
                   agent: reviewer
-                  model: gpt-4o
+                  model: gpt-6.3-astra
                   prompt: |
                     Review this code for security vulnerabilities and performance issues.
                     If everything looks good, respond with "LGTM".

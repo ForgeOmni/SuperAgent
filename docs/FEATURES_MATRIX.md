@@ -64,7 +64,6 @@ nor a usable fallback is available. Default is `required: false`
 | `kimi_file_extract`        | kimi      | network, cost, sensitive       | sync   |
 | `kimi_batch`               | kimi      | network, cost, sensitive       | async (sync-wait) |
 | `kimi_swarm`               | kimi      | network, cost                  | async (sync-wait) |
-| `qwen_long_file`           | qwen      | network, cost, sensitive       | sync   |
 | `minimax_tts`              | minimax   | network, cost                  | sync   |
 | `minimax_music`            | minimax   | network, cost                  | async (sync-wait) |
 | `minimax_video`            | minimax   | network, cost                  | async (sync-wait) |

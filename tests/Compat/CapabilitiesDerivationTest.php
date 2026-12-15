@@ -29,9 +29,10 @@ class CapabilitiesDerivationTest extends TestCase
 
     public function test_v1_entry_derives_from_provider_registry(): void
     {
-        // Opus 4.7 is in bundled resources/models.json WITHOUT `capabilities`.
-        // So capabilitiesFor() must delegate to the ProviderRegistry map.
-        $caps = ModelCatalog::capabilitiesFor('claude-opus-4-7');
+        // A v1-style entry has no `capabilities` block, so capabilitiesFor()
+        // must delegate to the ProviderRegistry map.
+        ModelCatalog::register('legacy-v1-entry', ['provider' => 'anthropic']);
+        $caps = ModelCatalog::capabilitiesFor('legacy-v1-entry');
         $expected = ProviderRegistry::getCapabilities('anthropic');
         $this->assertSame($expected, $caps);
     }

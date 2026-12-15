@@ -19,7 +19,7 @@ class DistillationEngineTest extends TestCase
         $this->engine = new DistillationEngine($this->store, minSteps: 3, minCostUsd: 0.01);
     }
 
-    private function makeTrace(int $steps = 5, string $model = 'claude-opus-4-20250514', float $cost = 0.50): ExecutionTrace
+    private function makeTrace(int $steps = 5, string $model = 'claude-opus-5-5', float $cost = 0.50): ExecutionTrace
     {
         $toolCalls = [];
         for ($i = 0; $i < $steps; $i++) {
@@ -52,8 +52,8 @@ class DistillationEngineTest extends TestCase
 
         $this->assertNotNull($skill);
         $this->assertStringContainsString('fix-the-authentication', $skill->name);
-        $this->assertSame('claude-opus-4-20250514', $skill->sourceModel);
-        $this->assertSame('claude-sonnet-4-20250514', $skill->targetModel);
+        $this->assertSame('claude-opus-5-5', $skill->sourceModel);
+        $this->assertSame('claude-sonnet-5-5', $skill->targetModel);
         $this->assertSame(5, $skill->sourceSteps);
         $this->assertGreaterThan(0, $skill->estimatedSavingsPct);
         $this->assertNotEmpty($skill->requiredTools);
@@ -112,7 +112,7 @@ class DistillationEngineTest extends TestCase
     {
         $trace = new ExecutionTrace(
             originalPrompt: 'test',
-            model: 'claude-opus-4-20250514',
+            model: 'claude-opus-5-5',
             toolCalls: [
                 new ToolCallRecord('Read', [], 'ok'),
                 new ToolCallRecord('Edit', [], 'ok'),
@@ -133,26 +133,26 @@ class DistillationEngineTest extends TestCase
 
     public function test_opus_downgrades_to_sonnet(): void
     {
-        $trace = $this->makeTrace(3, 'claude-opus-4-20250514');
+        $trace = $this->makeTrace(3, 'claude-opus-5-5');
         $skill = $this->engine->distill($trace);
 
-        $this->assertSame('claude-sonnet-4-20250514', $skill->targetModel);
+        $this->assertSame('claude-sonnet-5-5', $skill->targetModel);
     }
 
     public function test_sonnet_downgrades_to_haiku(): void
     {
-        $trace = $this->makeTrace(3, 'claude-sonnet-4-20250514');
+        $trace = $this->makeTrace(3, 'claude-sonnet-5-5');
         $skill = $this->engine->distill($trace, 'sonnet-test');
 
-        $this->assertSame('claude-haiku-4-5-20251001', $skill->targetModel);
+        $this->assertSame('claude-haiku-5-5', $skill->targetModel);
     }
 
-    public function test_gpt4o_downgrades_to_mini(): void
+    public function test_gpt_astra_downgrades_to_sol(): void
     {
-        $trace = $this->makeTrace(3, 'gpt-4o');
+        $trace = $this->makeTrace(3, 'gpt-6.3-astra');
         $skill = $this->engine->distill($trace, 'gpt-test');
 
-        $this->assertSame('gpt-4o-mini', $skill->targetModel);
+        $this->assertSame('gpt-6.2-sol', $skill->targetModel);
     }
 
     public function test_unknown_model_keeps_same(): void
@@ -167,7 +167,7 @@ class DistillationEngineTest extends TestCase
 
     public function test_opus_to_sonnet_savings(): void
     {
-        $trace = $this->makeTrace(3, 'claude-opus-4-20250514');
+        $trace = $this->makeTrace(3, 'claude-opus-5-5');
         $skill = $this->engine->distill($trace, 'savings-test');
 
         // Opus=100, Sonnet=30 → 70% savings
@@ -202,7 +202,7 @@ class DistillationEngineTest extends TestCase
     {
         $trace = new ExecutionTrace(
             originalPrompt: 'Read and edit a file',
-            model: 'claude-opus-4-20250514',
+            model: 'claude-opus-5-5',
             toolCalls: [
                 new ToolCallRecord('Read', ['file_path' => '/src/App.php'], 'content'),
                 new ToolCallRecord('Edit', ['file_path' => '/src/App.php'], 'edited'),
@@ -231,7 +231,7 @@ class DistillationEngineTest extends TestCase
     {
         $trace = new ExecutionTrace(
             originalPrompt: 'Fix file',
-            model: 'claude-opus-4-20250514',
+            model: 'claude-opus-5-5',
             toolCalls: [
                 new ToolCallRecord('Read', ['file_path' => '/a.php'], 'c'),
                 new ToolCallRecord('Edit', ['file_path' => '/a.php'], 'c'),
@@ -255,7 +255,7 @@ class DistillationEngineTest extends TestCase
     {
         $trace = new ExecutionTrace(
             originalPrompt: 'Find pattern',
-            model: 'claude-opus-4-20250514',
+            model: 'claude-opus-5-5',
             toolCalls: [
                 new ToolCallRecord('Grep', ['pattern' => 'TODO'], 'found'),
                 new ToolCallRecord('Read', ['file_path' => '/a.php'], 'c'),

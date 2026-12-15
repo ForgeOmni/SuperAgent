@@ -24,7 +24,7 @@ class ChatCompletionsController
         $systemPrompt = $parsed['systemPrompt'];
 
         // Resolve model and build options
-        $requestedModel = $body['model'] ?? config('superagent.bridge.default_model', 'gpt-4o');
+        $requestedModel = $body['model'] ?? config('superagent.bridge.default_model', 'gpt-6.3-astra');
         $options = $this->buildOptions($body, $requestedModel);
 
         // Build enhanced provider via factory

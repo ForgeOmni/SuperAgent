@@ -48,7 +48,7 @@ use SuperAgent\Swarm\ParallelAgentCoordinator;
  *           // Override: this agent uses OpenAI
  *           $phase->withAgentProvider('reviewer', AgentProviderConfig::crossProvider('openai', [
  *               'api_key' => 'sk-...',
- *               'model' => 'gpt-4o',
+ *               'model' => 'gpt-6.3-astra',
  *           ]));
  *           $phase->addAgent(new AgentSpawnConfig(name: 'reviewer', prompt: '...'));
  *       });

@@ -14,7 +14,7 @@ class ModelRouter
     public function __construct(
         private bool $enabled = true,
         private string $primaryModel = '',
-        private string $fastModel = 'claude-haiku-4-5-20251001',
+        private string $fastModel = 'claude-haiku-5-5',
         private int $minTurnsBeforeDowngrade = 2,
         private int $consecutiveToolTurns = 0,
     ) {}
@@ -29,7 +29,7 @@ class ModelRouter
         return new self(
             enabled: $config['enabled'] ?? true,
             primaryModel: $currentModel,
-            fastModel: $config['fast_model'] ?? 'claude-haiku-4-5-20251001',
+            fastModel: $config['fast_model'] ?? 'claude-haiku-5-5',
             minTurnsBeforeDowngrade: $config['min_turns_before_downgrade'] ?? 2,
         );
     }

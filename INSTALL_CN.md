@@ -242,7 +242,7 @@ superagent "列出当前目录最近修改的 3 个文件"
 ```php
 new Agent([
     'provider' => 'openai-responses',
-    'model'    => 'gpt-5',
+    'model'    => 'gpt-6.3-astra',
 ]);
 ```
 
@@ -253,7 +253,7 @@ Laravel 配置：
 'providers' => [
     'openai-responses' => [
         'api_key' => env('OPENAI_API_KEY'),
-        'model'   => 'gpt-5',
+        'model'   => 'gpt-6.3-astra',
         'store'   => true,    // 用 previous_response_id 前提
     ],
 ],
@@ -285,7 +285,7 @@ new Agent([
 
 ```bash
 export AZURE_OPENAI_API_KEY=...
-export AZURE_OPENAI_BASE=https://my-resource.openai.azure.com/openai/deployments/gpt-5
+export AZURE_OPENAI_BASE=https://my-resource.openai.azure.com/openai/deployments/gpt-6.3-astra
 ```
 
 ```php
@@ -309,12 +309,12 @@ new Agent([
 
 ```bash
 # 在 SuperAgent 外安装 + 拉模型：
-ollama pull llama3.2
+ollama pull gemma4
 ollama serve &
 ```
 
 ```php
-new Agent(['provider' => 'ollama', 'model' => 'llama3.2']);
+new Agent(['provider' => 'ollama', 'model' => 'gemma4']);   // gemma4 is the default
 ```
 
 **LM Studio**（默认端口 1234，v0.9.1 起）：
@@ -492,7 +492,7 @@ superagent auto "<task>" --max-cost 2.50
 ```php
 'squad' => [
     'tier_map' => [
-        'expert' => ['provider' => 'openai', 'model' => 'gpt-5-pro'],
+        'expert' => ['provider' => 'openai', 'model' => 'gpt-6.3-astra'],
     ],
 ],
 ```
@@ -558,8 +558,8 @@ $plan = new SquadPlan(
         new SubTask('review', 'reviewer', "Artefact:\n{{steps.write.output}}", DifficultyClass::EXPERT, ['write']),
     ],
     tierMap: [
-        'hard'   => ['provider' => 'anthropic', 'model' => 'claude-opus-4-7'],
-        'expert' => ['provider' => 'openai',    'model' => 'gpt-5.1-codex'],
+        'hard'   => ['provider' => 'anthropic', 'model' => 'claude-opus-5-5'],
+        'expert' => ['provider' => 'openai',    'model' => 'gpt-6.3-astra'],
     ],
     loops: [new ReviewerLoopBinding('write', 'review', 'review.feedback', maxRetries: 3)],
 );
@@ -587,16 +587,16 @@ SUPERAGENT_MODE_ESCALATE_TO=smart
 
 完整参考（ModeContext 生命周期、SPI 注入、循环检测、ReviewerLoopRunner 升级）见 [ADVANCED_USAGE §62](docs/ADVANCED_USAGE.md#62-cross-mode-orchestration)。
 
-### Gemini 3.5 *(v1.0.5)*
+### Gemini *(v1.0.5)*
 
-无需额外安装 —— `gemini-3.8-flash` / `gemini-3.7-flash` / `gemini-3.1-flash-lite` 已经在内置 `resources/models.json` 里。配好 key 即可：
+无需额外安装 —— `gemini-4-hydrogen` / `gemini-4-neon` / `gemini-4-carbon` / `gemini-3.8-flash` / `gemini-3.5-flash-lite` 已经在内置 `resources/models.json` 里。配好 key 即可：
 
 ```bash
 export GEMINI_API_KEY=AIzaSy…    # AI Studio key，或 VERTEX_* 用 OAuth/Vertex
-superagent --provider gemini --model gemini-3.5-pro "解释这个文件" ./src/Foo.php
+superagent --provider gemini --model gemini-4-hydrogen "解释这个文件" ./src/Foo.php
 ```
 
-Provider 默认模型现在是 `gemini-3.8-flash`（2026-09-02 GA，intro 价 $0.75/$3.75 每 1M，至 2026-12-31，之后 $1.50/$7.50；`thinking_level` 仅支持 `low|medium|high`，`minimal` 会报错，SDK 会自动映射到 `low`）；最难的任务用 `--model gemini-3.1-pro-preview`，最便宜的用 `--model gemini-3.1-flash-lite`。
+Provider 默认模型现在是 `gemini-4-hydrogen`（2026-11-12 GA，$1.50/$7.50 每 1M，缓存 $0.075；`thinking_level` 为 `low|medium|high|xhigh`）；最难的任务用 `--model gemini-4-carbon`（$4/$20），最便宜的用 `--model gemini-3.5-flash-lite`（$0.30/$2.50）。`gemini-3.8-flash`（至 2026-12-31 为 $0.75/$3.75，之后 $1.50/$7.50）不接受 `thinking_level: minimal`，SDK 会自动映射到 `low`。
 
 ### LSP servers *(v1.0.5)*
 
@@ -738,13 +738,13 @@ $pipeline->register('my_custom_tool', new MyCompressor());
 
 ### Qwen 3.7 / Qwen-Anthropic *(v1.0.6)*
 
-Qwen 默认模型现在是 `qwen3.8-max-0902`（2026-09-02 快照：1M ctx、$2 / $6 每 1M token、多模态，工程级编码与协作 agent 能力显著增强；`qwen3.8-max`、`qwen3.7-max` 仍可使用，catalog 另含更便宜的 `qwen3.8-flash` / `qwen3.8-27b`）。三种 provider key 可访问 Qwen：
+Qwen 默认模型现在是 `qwen4-max`（2026-11-16 GA：1M ctx、$1.50 / $4.50 每 1M token、缓存命中 $0.075，thinking 带 `low|high|xhigh` effort 档位；`qwen3.8-max-0902`、`qwen3.8-max`、`qwen3.7-max` 仍可使用，catalog 另含更便宜的 `qwen4-35b-a3b` / `qwen3.8-flash` / `qwen3.8-27b`）。三种 provider key 可访问 Qwen：
 
 ```php
 // OpenAI-compat 端点（建议默认走这个，与 SDK 其他部分一致）
 $agent = new Agent(['provider' => 'qwen', 'api_key' => env('DASHSCOPE_API_KEY')]);
 
-// DashScope native 端点（只有需要 thinking_budget 控制（3.6 系列）时用）
+// DashScope native 端点（只有需要 thinking_budget 控制时用）
 $agent = new Agent(['provider' => 'qwen-native', 'api_key' => env('DASHSCOPE_API_KEY')]);
 
 // Anthropic 协议兼容端点（Claude Code 客户端直插）
@@ -768,7 +768,7 @@ $agent = new Agent(['provider' => 'meta']);                       // → muse-sp
 $agent->run('重构这个模块', ['reasoning_effort' => 'xhigh', 'grounding' => true]);
 ```
 
-默认模型 `muse-spark-1.3`（1M context，$1.25 / $0.15 缓存 / $4.25 每 1M，支持文本 + 图像 + 视频 + 音频 + PDF 输入）。推理常开 —— 档位为 `minimal…max`，发 `reasoning_effort: none` 会 400，因此 `off` 下探到 `minimal`（`max` 仅限标准档 1.3）。
+默认模型 `muse-spark-1.3`（1M context，$1.25 / $0.15 缓存 / $4.25 每 1M，支持文本 + 图像 + 视频 + 音频 + PDF 输入）。推理常开 —— 档位为 `minimal…max`，发 `reasoning_effort: none` 会 400，因此 `off` 下探到 `minimal`（`max` 仅 Spark 1.3、Muse Wonder 与 Muse Ember 支持；Spark 1.1 / 1.2 止于 `xhigh`）。catalog 还收录 `muse-wonder-1.0`（预览版前沿模型，$4/$20）与 `muse-ember-1.1`（低成本，$0.07/$0.35）。
 
 Meta 的三种协议现已全部接通：`provider=meta`（Chat Completions）、`provider=meta-responses`（Responses —— 唯一能跨轮复用推理的路由，agent 循环请用它），以及 Anthropic 兼容路由 `provider=anthropic` + `base_url=https://api.meta.ai`。
 
@@ -784,8 +784,6 @@ while (! $provider->poll($job)->isTerminal()) { sleep(2); }
 $message = $provider->fetch($job);
 $provider->deleteBackground($job);
 ```
-
-> `-contributor` 系列便宜约 12 倍，代价是 Meta 会用你的 prompt 和回复训练模型。catalog 收录但不设别名 —— 需要这笔交换时请显式写出该 id。
 
 ### Pi session 导入 *(v1.0.6)*
 

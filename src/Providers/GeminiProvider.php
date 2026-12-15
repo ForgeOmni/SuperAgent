@@ -52,9 +52,9 @@ class GeminiProvider implements LLMProvider
         $this->apiKey = $apiKey;
 
         $baseUrl = rtrim($config['base_url'] ?? 'https://generativelanguage.googleapis.com', '/') . '/';
-        // 3.7 Flash is the GA coding/agent flagship (2026-08-13) and
-        // Google's recommended migration target from 3.5 Flash / 3.1 Pro.
-        $this->model = $config['model'] ?? 'gemini-3.8-flash';
+        // Gemini 4 Hydrogen (GA 2026-11-12) is Google's default
+        // general-purpose model and the recommended upgrade from 3.8 Flash.
+        $this->model = $config['model'] ?? 'gemini-4-hydrogen';
         $this->maxTokens = $config['max_tokens'] ?? 8192;
         $this->maxRetries = $config['max_retries'] ?? 3;
         // Sent on every request when the host configured them; a per-call
@@ -171,19 +171,22 @@ class GeminiProvider implements LLMProvider
         ?string $systemPrompt,
         array $options,
     ): array {
+        $model = (string) ($options['model'] ?? $this->model);
+
         $body = [
             'contents' => $this->formatMessages($messages),
             'generationConfig' => [
-                'maxOutputTokens' => $options['max_tokens'] ?? $this->maxTokens,
+                'maxOutputTokens' => $this->clampMaxOutputTokens(
+                    (int) ($options['max_tokens'] ?? $this->maxTokens),
+                    $model,
+                ),
             ],
         ];
 
-        // Sampling params are deprecated on the 3.7+ Flash tiers (3.8 Flash
-        // lists temperature / topP / topK / candidateCount as removed). We
-        // drop them rather than forward a param the model no longer honours
-        // — thinking_level is the supported control there.
-        $samplingModel = (string) ($body['model'] ?? ($options['model'] ?? $this->model));
-        if ($this->modelAcceptsSamplingParams($samplingModel)) {
+        // Sampling params: Gemini 4 ignores in-range temperature / topP /
+        // topK and 400s out-of-range ones, and 3.7+ Flash deprecated them.
+        // Neither line gets them — thinking_level is the supported control.
+        if ($this->modelAcceptsSamplingParams($model)) {
             if (isset($options['temperature'])) {
                 $body['generationConfig']['temperature'] = $options['temperature'];
             }
@@ -198,19 +201,15 @@ class GeminiProvider implements LLMProvider
             $body['generationConfig']['stopSequences'] = $options['stop_sequences'];
         }
 
-        // Thinking / reasoning config — Gemini 3.x exposes `thinkingConfig` with
-        // either an integer `thinkingBudget` (token budget) or a `thinkingLevel`
-        // enum. Since the 3.5 generation `thinking_level` (MINIMAL/LOW/MEDIUM/
-        // HIGH) is the primary control and `thinkingBudget` is
-        // backwards-compat only — Gemini 400s when both are sent, so exactly
-        // one is emitted. We accept an explicit `thinking_config` array
-        // (escape hatch), a `thinking_level` string, the cross-provider
-        // `reasoning_effort` dial, and a generic ThinkingConfig the rest of
-        // the SDK already speaks via the same `thinking` option.
+        // Thinking — every current thinking tier speaks `thinkingLevel`
+        // only (`thinkingBudget` is gone with the 2.5 line). We accept an
+        // explicit `thinking_config` array (escape hatch), a
+        // `thinking_level` string, the cross-provider `reasoning_effort`
+        // dial, and a generic ThinkingConfig via the `thinking` option.
         $thinkingCfg = $this->buildThinkingConfig(
             $options['thinking_config'] ?? null,
             $options['thinking'] ?? null,
-            $body['model'] ?? ($options['model'] ?? $this->model),
+            $model,
             $options,
         );
         if ($thinkingCfg !== null) {
@@ -287,18 +286,23 @@ class GeminiProvider implements LLMProvider
 
     /**
      * Translate cross-provider ThinkingConfig (or raw options) into Gemini's
-     * `generationConfig.thinkingConfig` shape. Returns null when thinking is
-     * disabled or unsupported by the target model.
+     * `generationConfig.thinkingConfig` shape. Returns null when no thinking
+     * control was asked for or the model has no thinking channel.
      *
      * Accepts (in priority order):
      *   1. `thinking_config` raw array → returned as-is (camelCase preserved)
-     *   2. `thinking_level` string (minimal|low|medium|high — the Gemini 3.5
-     *      surface) or the cross-provider `reasoning_effort` dial mapped onto
-     *      it (off → null, minimal/low/medium/high → same, max/xhigh → HIGH)
-     *   3. `thinking` instance of \SuperAgent\Thinking\ThinkingConfig → mapped:
-     *        adaptive → {thinkingLevel: 'HIGH', includeThoughts: true}
-     *        enabled  → {thinkingBudget: N, includeThoughts: true}
-     *        disabled → null
+     *   2. `thinking_level` string or the cross-provider `reasoning_effort`
+     *      dial, clamped to the model's levels ({@see clampThinkingLevel()})
+     *   3. `thinking` instance of \SuperAgent\Thinking\ThinkingConfig:
+     *        adaptive → the model's default level
+     *        enabled  → budget mapped onto a level (no thinkingBudget —
+     *                   no current thinking tier takes one)
+     *        disabled → the cheapest level (thinking can't be switched off
+     *                   on Gemini 4 / 3.8 Flash; `minimal` ≈ off where it exists)
+     *
+     * Thought summaries ride along: `includeThoughts: true` on Gemini 3.x,
+     * `thinkingSummaries` (`auto` | `none`, option `thinking_summaries`)
+     * on Gemini 4.
      *
      * @param array<string, mixed> $options
      */
@@ -308,40 +312,40 @@ class GeminiProvider implements LLMProvider
             return $raw;
         }
 
+        if (! $this->modelSupportsThinking($model)) {
+            return null;
+        }
+
         $level = $this->resolveThinkingLevel($options);
-        if ($level !== null) {
-            if ($level === 'off' || ! $this->modelSupportsThinking($model)) {
-                return null;
-            }
-            return ['thinkingLevel' => $this->clampThinkingLevel($level, $model), 'includeThoughts' => true];
+
+        if ($level === null && $generic instanceof ThinkingConfig) {
+            $level = match (true) {
+                $generic->getMode() === 'disabled' => 'off',
+                $generic->isAdaptive() => $this->defaultThinkingLevel($model),
+                default => $this->budgetToLevel((int) $generic->getBudgetTokens()),
+            };
         }
 
-        if ($generic instanceof ThinkingConfig) {
-            if ($generic->getMode() === 'disabled') {
-                return null;
-            }
-            if (! $this->modelSupportsThinking($model)) {
-                return null;
-            }
-            if ($generic->isAdaptive()) {
-                return ['thinkingLevel' => 'HIGH', 'includeThoughts' => true];
-            }
-            return ['thinkingBudget' => $generic->getBudgetTokens(), 'includeThoughts' => true];
+        if ($level === null) {
+            return null;
         }
 
-        return null;
+        $config = ['thinkingLevel' => strtoupper($this->clampThinkingLevel($level, $model))];
+
+        if ($this->isGemini4($model)) {
+            $summaries = $options['thinking_summaries'] ?? 'auto';
+            $config['thinkingSummaries'] = is_string($summaries) ? strtolower($summaries) : 'auto';
+        } else {
+            $config['includeThoughts'] = true;
+        }
+
+        return $config;
     }
 
     /**
-     * Map `thinking_level` / `reasoning_effort` options onto Gemini's
-     * thinkingLevel enum (wire values are uppercase). Returns 'off' when the
-     * caller asked for no thinking, null when neither option is set or the
-     * value is unrecognised.
-     *
-     * Note: 3.7 and 3.8 Flash drop the `minimal` tier (dial is low|medium|high,
-     * server default medium — MINIMAL is a hard validation error there); we
-     * still emit MINIMAL for the 3.5 generation, where it remains valid.
-     * {@see clampThinkingLevel()} does the per-model narrowing.
+     * Map `thinking_level` / `reasoning_effort` options onto a lowercase
+     * tier (minimal|low|medium|high|xhigh|max, or 'off'). Null when neither
+     * option is set or the value is unrecognised.
      *
      * @param array<string, mixed> $options
      */
@@ -354,63 +358,180 @@ class GeminiProvider implements LLMProvider
 
         return match (strtolower(trim($value))) {
             'off', 'disabled', 'none', 'false' => 'off',
-            'minimal' => 'MINIMAL',
-            'low' => 'LOW',
-            'medium', 'mid' => 'MEDIUM',
-            'high', 'max', 'xhigh', 'highest' => 'HIGH',
+            'minimal' => 'minimal',
+            'low' => 'low',
+            'medium', 'mid' => 'medium',
+            'high' => 'high',
+            'xhigh' => 'xhigh',
+            'max', 'highest' => 'max',
             default => null,
         };
     }
 
     /**
-     * False for the Gemini tiers that deprecated `temperature` / `topP` /
-     * `topK` / `candidateCount` (3.7 Flash onward).
+     * A token budget, translated to the closest level: the budget knob is
+     * gone, but callers that still think in tokens get a comparable effort.
+     */
+    protected function budgetToLevel(int $budget): string
+    {
+        return match (true) {
+            $budget <= 1024 => 'low',
+            $budget <= 8192 => 'medium',
+            default => 'high',
+        };
+    }
+
+    /**
+     * False where sampling params are rejected or ignored: catalog
+     * `no_sampling_params` (Gemini 4), else the family fallback — Gemini 4+
+     * and the 3.7+ Flash tiers that deprecated `temperature` / `topP` / `topK`.
      */
     protected function modelAcceptsSamplingParams(string $model): bool
     {
-        return ! preg_match('/^gemini-3\.(7|8|9|\d{2,})-flash/', strtolower($model));
+        $caps = $this->catalogCapabilities($model);
+        if (! empty($caps['no_sampling_params'])) {
+            return false;
+        }
+
+        return ! $this->isGemini4($model)
+            && ! preg_match('/^gemini-3\.(7|8|9|\d{2,})-flash/', strtolower($model));
     }
 
     /**
-     * Narrow a resolved thinkingLevel to what the target model accepts.
+     * Narrow a requested tier to what the target model accepts.
      *
-     * Gemini 3.7 Flash removed the MINIMAL tier and 3.8 Flash keeps it
-     * removed: sending `thinking_level: MINIMAL` to either returns an API
-     * validation error rather than silently degrading. Callers who ask for
-     * the cheapest thinking still get the cheapest tier that exists (LOW).
+     * Gemini 4 and 3.8 Flash have no `minimal` (a hard validation error),
+     * Carbon stops at `high`, and only some tiers have `xhigh`. Asks below
+     * the dial land on its cheapest tier, asks above on its top tier — and
+     * 'off' lands on the cheapest tier, since Gemini 4 cannot switch
+     * thinking off (`minimal` ≈ off where it exists).
      */
     protected function clampThinkingLevel(string $level, string $model): string
     {
-        if ($level !== 'MINIMAL') {
+        $levels = $this->thinkingLevels($model);
+        $order = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+
+        $level = strtolower($level);
+        if ($level === 'off') {
+            return $levels[0];
+        }
+        if (in_array($level, $levels, true)) {
             return $level;
         }
 
-        // 3.7+ Flash (and anything newer in that line) has no MINIMAL tier.
-        if (preg_match('/^gemini-3\.(7|8|9|\d{2,})-flash/', strtolower($model))) {
-            return 'LOW';
+        $rank = array_search($level, $order, true);
+        if ($rank === false) {
+            return $levels[0];
         }
 
-        return $level;
+        $pick = null;
+        foreach ($levels as $candidate) {
+            $r = array_search($candidate, $order, true);
+            if ($r !== false && $r <= $rank) {
+                $pick = $candidate;
+            }
+        }
+
+        return $pick ?? $levels[0];
     }
 
     /**
-     * True for Gemini 3.x Pro / 3.x Flash with thinking-enabled tier and the
-     * legacy 2.0 "thinking-exp" preview. Mirrors gemini-cli's modelDefinitions.
+     * The model's thinking dial, cheapest first: catalog `thinking_levels`,
+     * else a family fallback.
+     *
+     * @return non-empty-list<string>
+     */
+    protected function thinkingLevels(string $model): array
+    {
+        $caps = $this->catalogCapabilities($model);
+        if (isset($caps['thinking_levels']) && is_array($caps['thinking_levels']) && $caps['thinking_levels'] !== []) {
+            return array_values(array_map(fn ($l) => strtolower((string) $l), $caps['thinking_levels']));
+        }
+
+        $m = strtolower($model);
+
+        return match (true) {
+            str_starts_with($m, 'gemini-4-carbon') => ['low', 'medium', 'high'],
+            $this->isGemini4($m) => ['low', 'medium', 'high', 'xhigh'],
+            // 3.7+ Flash dropped `minimal`; Pro never had it.
+            (bool) preg_match('/^gemini-3\.(7|8|9|\d{2,})-flash(?!-lite)/', $m),
+            (bool) preg_match('/^gemini-3(\.\d+)?-pro/', $m) => ['low', 'medium', 'high'],
+            default => ['minimal', 'low', 'medium', 'high'],
+        };
+    }
+
+    protected function defaultThinkingLevel(string $model): string
+    {
+        $caps = $this->catalogCapabilities($model);
+        if (isset($caps['default_thinking_level']) && is_string($caps['default_thinking_level'])) {
+            return strtolower($caps['default_thinking_level']);
+        }
+
+        $m = strtolower($model);
+        if (str_starts_with($m, 'gemini-4-carbon')) {
+            return 'medium';
+        }
+
+        return $this->isGemini4($m) || str_contains($m, '-pro') ? 'high' : 'medium';
+    }
+
+    /**
+     * Synchronous output cap. Gemini 4 shares 1,048,576 tokens between
+     * input, thinking and output and caps a synchronous response at
+     * 65,536; asking for more is a 400, so the request is clamped to the
+     * catalog's `max_output` instead.
+     */
+    protected function clampMaxOutputTokens(int $requested, string $model): int
+    {
+        $caps = $this->catalogCapabilities($model);
+        $cap = isset($caps['max_output']) && is_numeric($caps['max_output']) ? (int) $caps['max_output'] : null;
+        if ($cap === null && $this->isGemini4($model)) {
+            $cap = 65_536;
+        }
+
+        return $cap !== null && $cap > 0 ? min($requested, $cap) : $requested;
+    }
+
+    /**
+     * True for models with a thinking channel that takes `thinkingLevel`:
+     * the catalog's `thinking` capability when the model has its own
+     * entry, else Gemini 4 and the Gemini 3.x Pro / Flash / Flash-Lite
+     * tiers. The 2.5 line (budget-only) is not driven from here.
      */
     protected function modelSupportsThinking(string $model): bool
     {
+        $caps = $this->catalogCapabilities($model);
+        if (array_key_exists('thinking', $caps)) {
+            return (bool) $caps['thinking'];
+        }
+
         $m = strtolower($model);
-        if (str_contains($m, 'thinking')) {
-            return true;
+
+        return $this->isGemini4($m) || (bool) preg_match('/^gemini-3(\.\d+)?-(pro|flash)/', $m);
+    }
+
+    protected function isGemini4(string $model): bool
+    {
+        return (bool) preg_match('/^gemini-([4-9]|\d{2,})(\.\d+)?-/', strtolower($model));
+    }
+
+    /**
+     * The model's own catalog capabilities — never the provider-wide
+     * fallback, which would claim thinking for every Gemini id.
+     *
+     * @return array<string, mixed>
+     */
+    protected function catalogCapabilities(string $model): array
+    {
+        $entry = ModelCatalog::model($model);
+        if ($entry === null) {
+            $resolved = ModelCatalog::resolveAlias($model);
+            $entry = is_string($resolved) ? ModelCatalog::model($resolved) : null;
         }
-        // Gemini 3.x: pro tier ships thinking, flash tier in 3.5+
-        if (preg_match('/^gemini-3(\.\d+)?-pro/', $m)) {
-            return true;
-        }
-        if (preg_match('/^gemini-3\.\d+-flash(?!-lite)/', $m) || str_starts_with($m, 'gemini-3.5-flash')) {
-            return true;
-        }
-        return false;
+
+        $caps = $entry['capabilities'] ?? null;
+
+        return is_array($caps) ? $caps : [];
     }
 
     /**
@@ -473,7 +594,9 @@ class GeminiProvider implements LLMProvider
         $message = new AssistantMessage();
         $accumulatedText = '';
         $accumulatedThought = '';
+        $thoughtSignature = null;
         $textSignature = null;
+        $finishReason = null;
         $toolCalls = [];
         $groundingSources = [];
         $inputTokens = 0;
@@ -522,8 +645,13 @@ class GeminiProvider implements LLMProvider
                         // `text` for the thought body. They must be surfaced as
                         // thinking content blocks (not visible text) so the
                         // downstream renderer/transcoder treats them correctly.
-                        if (! empty($part['thought']) && isset($part['text'])) {
-                            $accumulatedThought .= $part['text'];
+                        // Their signature is kept too: Gemini 4 expects
+                        // thought blocks resent exactly in stateless mode.
+                        if (! empty($part['thought'])) {
+                            $accumulatedThought .= (string) ($part['text'] ?? '');
+                            if (isset($part['thoughtSignature']) && is_string($part['thoughtSignature'])) {
+                                $thoughtSignature ??= $part['thoughtSignature'];
+                            }
                             continue;
                         }
                         // A thought signature signs the part it arrived on and
@@ -562,7 +690,8 @@ class GeminiProvider implements LLMProvider
                     }
 
                     if (isset($candidate['finishReason'])) {
-                        $stopReason = $this->mapStopReason($candidate['finishReason']);
+                        $finishReason = (string) $candidate['finishReason'];
+                        $stopReason = $this->mapStopReason($finishReason);
                     }
                 }
 
@@ -576,8 +705,12 @@ class GeminiProvider implements LLMProvider
 
         // Emit thinking block first so renderers can show "reasoning" before
         // the visible answer, matching the Anthropic ordering convention.
-        if ($accumulatedThought !== '') {
-            $message->content[] = ContentBlock::thinking($accumulatedThought);
+        if ($accumulatedThought !== '' || $thoughtSignature !== null) {
+            $meta = ['gemini_thought' => true];
+            if ($thoughtSignature !== null) {
+                $meta['gemini_thought_signature'] = $thoughtSignature;
+            }
+            $message->content[] = ContentBlock::thinking($accumulatedThought)->withMeta($meta);
         }
 
         if ($accumulatedText !== '') {
@@ -623,11 +756,14 @@ class GeminiProvider implements LLMProvider
         // sources are stashed on the assistant message metadata so callers
         // that opted into search/url_context can render citations.
         $message->usage = new Usage($inputTokens, $outputTokens + $thinkingTokens);
-        if (! empty($groundingSources) && property_exists($message, 'metadata')) {
-            $message->metadata = array_merge(
-                is_array($message->metadata ?? null) ? $message->metadata : [],
-                ['grounding_sources' => $groundingSources],
-            );
+        if (! empty($groundingSources)) {
+            $message->metadata['grounding_sources'] = $groundingSources;
+        }
+        // Not STOP / MAX_TOKENS is worth surfacing — notably
+        // MALFORMED_FUNCTION_CALL, which Gemini 4 returns when it writes a
+        // raw-text JSON tool call with no tools declared.
+        if ($finishReason !== null && ! in_array($finishReason, ['STOP', 'MAX_TOKENS'], true)) {
+            $message->metadata['gemini_finish_reason'] = $finishReason;
         }
 
         yield $message;

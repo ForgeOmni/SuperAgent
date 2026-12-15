@@ -51,9 +51,10 @@ class ExtraBodyMergingTest extends TestCase
 
         $this->assertArrayNotHasKey('extra_body', $body);
         // No unexpected keys leaked in; the body should only have the
-        // standard chat-completions envelope.
+        // standard chat-completions envelope (GPT-5.x/6.x shape: the cap is
+        // `max_completion_tokens`, no default `temperature`).
         $this->assertSame(
-            ['model', 'messages', 'max_tokens', 'stream', 'temperature', 'stream_options'],
+            ['model', 'messages', 'max_completion_tokens', 'stream', 'stream_options'],
             array_keys($body),
         );
     }
@@ -76,10 +77,11 @@ class ExtraBodyMergingTest extends TestCase
 
     public function test_nested_associative_fields_deep_merge_leaf_wins(): void
     {
-        // Kimi's Phase-1 thinking fragment writes `thinking: {type:
-        // "enabled"}` at top level. A user passing extra_body adding
+        // Kimi's thinking fragment writes `thinking: {type: "enabled"}` at
+        // top level on toggle models (kimi-for-coding; K3.x has no
+        // `thinking` field). A user passing extra_body adding
         // `thinking.budget` should merge the two fields — not overwrite.
-        $p = new KimiProvider(['api_key' => 'sk-x']);
+        $p = new KimiProvider(['api_key' => 'sk-x', 'model' => 'kimi-for-coding']);
         $body = $this->invokeBuildRequestBody($p, [
             'features' => ['thinking' => ['budget' => 4000]],   // writes thinking.type
             'extra_body' => ['thinking' => ['budget_tokens' => 8000]],
@@ -125,7 +127,7 @@ class ExtraBodyMergingTest extends TestCase
 
         $this->assertArrayNotHasKey('extra_body', $body);
         $this->assertSame(
-            ['model', 'messages', 'max_tokens', 'stream', 'temperature', 'stream_options'],
+            ['model', 'messages', 'max_completion_tokens', 'stream', 'stream_options'],
             array_keys($body),
         );
     }
@@ -136,7 +138,7 @@ class ExtraBodyMergingTest extends TestCase
         $body = $this->invokeBuildRequestBody($p, ['extra_body' => []]);
 
         $this->assertSame(
-            ['model', 'messages', 'max_tokens', 'stream', 'temperature', 'stream_options'],
+            ['model', 'messages', 'max_completion_tokens', 'stream', 'stream_options'],
             array_keys($body),
         );
     }

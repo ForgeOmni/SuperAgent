@@ -108,11 +108,11 @@ class InitCommand
 
         // Model
         $defaultModel = match ($provider) {
-            'openai' => 'gpt-4o',
-            'ollama' => 'llama3.1',
-            'openrouter' => 'anthropic/claude-sonnet-4-6',
-            'gemini' => 'gemini-2.0-flash',
-            default => 'claude-sonnet-4-6',
+            'openai' => 'gpt-6.3-astra',
+            'ollama' => 'gemma4',
+            'openrouter' => 'anthropic/claude-sonnet-5.5',
+            'gemini' => 'gemini-4-hydrogen',
+            default => 'claude-sonnet-5-5',
         };
         $model = $renderer->ask("Default model [{$defaultModel}]: ") ?: $defaultModel;
         $config['model'] = $model;

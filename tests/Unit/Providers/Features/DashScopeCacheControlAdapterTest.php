@@ -28,7 +28,7 @@ class DashScopeCacheControlAdapterTest extends TestCase
     {
         $p = new QwenProvider(['api_key' => 'k']);
         $body = [
-            'model' => 'qwen3.6-max-preview',
+            'model' => 'qwen4-max',
             'messages' => [
                 ['role' => 'system', 'content' => 'You are helpful.'],
                 ['role' => 'user',   'content' => 'hi'],
@@ -48,7 +48,7 @@ class DashScopeCacheControlAdapterTest extends TestCase
     {
         $p = new QwenProvider(['api_key' => 'k']);
         $body = [
-            'model' => 'qwen3.6-max-preview',
+            'model' => 'qwen4-max',
             'messages' => [['role' => 'user', 'content' => 'hi']],
             'tools' => [
                 ['type' => 'function', 'function' => ['name' => 'tool_a']],
@@ -69,7 +69,7 @@ class DashScopeCacheControlAdapterTest extends TestCase
     {
         $p = new QwenProvider(['api_key' => 'k']);
         $body = [
-            'model' => 'qwen3.6-max-preview',
+            'model' => 'qwen4-max',
             'stream' => true,
             'messages' => [
                 ['role' => 'system', 'content' => 'sys'],
@@ -91,7 +91,7 @@ class DashScopeCacheControlAdapterTest extends TestCase
     {
         $p = new QwenProvider(['api_key' => 'k']);
         $body = [
-            'model' => 'qwen3.6-max-preview',
+            'model' => 'qwen4-max',
             'messages' => [
                 ['role' => 'system', 'content' => 'sys'],
                 ['role' => 'user',   'content' => 'question'],
@@ -130,7 +130,7 @@ class DashScopeCacheControlAdapterTest extends TestCase
     {
         $p = new QwenProvider(['api_key' => 'k']);
         $body = [
-            'model' => 'qwen3.6-max-preview',
+            'model' => 'qwen4-max',
             'messages' => [['role' => 'system', 'content' => 'sys']],
         ];
         DashScopeCacheControlAdapter::apply($p, ['enabled' => false], $body);
@@ -143,7 +143,7 @@ class DashScopeCacheControlAdapterTest extends TestCase
         // system message (e.g. custom ttl hint), don't clobber it.
         $p = new QwenProvider(['api_key' => 'k']);
         $body = [
-            'model' => 'qwen3.6-max-preview',
+            'model' => 'qwen4-max',
             'messages' => [
                 [
                     'role' => 'system',

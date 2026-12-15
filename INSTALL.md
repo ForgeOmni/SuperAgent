@@ -242,7 +242,7 @@ Select the dedicated provider instead of `openai`:
 ```php
 new Agent([
     'provider' => 'openai-responses',
-    'model'    => 'gpt-5',
+    'model'    => 'gpt-6.3-astra',
 ]);
 ```
 
@@ -253,7 +253,7 @@ Laravel config:
 'providers' => [
     'openai-responses' => [
         'api_key' => env('OPENAI_API_KEY'),
-        'model'   => 'gpt-5',
+        'model'   => 'gpt-6.3-astra',
         'store'   => true,    // required for previous_response_id
     ],
 ],
@@ -285,7 +285,7 @@ Point `base_url` at your Azure resource. Detection is automatic across six base-
 
 ```bash
 export AZURE_OPENAI_API_KEY=...
-export AZURE_OPENAI_BASE=https://my-resource.openai.azure.com/openai/deployments/gpt-5
+export AZURE_OPENAI_BASE=https://my-resource.openai.azure.com/openai/deployments/gpt-6.3-astra
 ```
 
 ```php
@@ -309,12 +309,12 @@ Both are zero-auth — the SDK sends a placeholder Bearer token to keep Guzzle h
 
 ```bash
 # Install + pull a model (outside SuperAgent):
-ollama pull llama3.2
+ollama pull gemma4
 ollama serve &
 ```
 
 ```php
-new Agent(['provider' => 'ollama', 'model' => 'llama3.2']);
+new Agent(['provider' => 'ollama', 'model' => 'gemma4']);   // gemma4 is the default
 ```
 
 **LM Studio** (default port 1234, since v0.9.1):
@@ -492,7 +492,7 @@ The default `ModelTierMap` is cross-vendor (Anthropic + DeepSeek). Override indi
 ```php
 'squad' => [
     'tier_map' => [
-        'expert' => ['provider' => 'openai', 'model' => 'gpt-5-pro'],
+        'expert' => ['provider' => 'openai', 'model' => 'gpt-6.3-astra'],
     ],
 ],
 ```
@@ -566,16 +566,16 @@ SUPERAGENT_MODE_ESCALATE_TO=smart
 
 Full reference (ModeContext lifecycle, SPI installation, cycle detection, ReviewerLoopRunner escalation) is in [ADVANCED_USAGE §62](docs/ADVANCED_USAGE.md#62-cross-mode-orchestration).
 
-### Gemini 3.5 *(v1.0.5)*
+### Gemini *(v1.0.5)*
 
-Nothing to install beyond the standard package — `gemini-3.8-flash` / `gemini-3.7-flash` / `gemini-3.1-flash-lite` already live in the bundled `resources/models.json`. Set the key once:
+Nothing to install beyond the standard package — `gemini-4-hydrogen` / `gemini-4-neon` / `gemini-4-carbon` / `gemini-3.8-flash` / `gemini-3.5-flash-lite` already live in the bundled `resources/models.json`. Set the key once:
 
 ```bash
 export GEMINI_API_KEY=AIzaSy…    # AI Studio key, or VERTEX_* for OAuth/Vertex
-superagent --provider gemini --model gemini-3.5-pro "explain this file" ./src/Foo.php
+superagent --provider gemini --model gemini-4-hydrogen "explain this file" ./src/Foo.php
 ```
 
-The provider default is now `gemini-3.8-flash` (GA 2026-09-02, intro $0.75/$3.75 per 1M through 2026-12-31, then $1.50/$7.50; `thinking_level` is `low|medium|high` — `minimal` is rejected there and the SDK maps it to `low`); pass `--model gemini-3.1-pro-preview` for hardest tasks or `--model gemini-3.1-flash-lite` for cheapest.
+The provider default is now `gemini-4-hydrogen` (GA 2026-11-12, $1.50/$7.50 per 1M, $0.075 cached; `thinking_level` is `low|medium|high|xhigh`); pass `--model gemini-4-carbon` for hardest tasks ($4/$20) or `--model gemini-3.5-flash-lite` for cheapest ($0.30/$2.50). `gemini-3.8-flash` ($0.75/$3.75 through 2026-12-31, then $1.50/$7.50) rejects `thinking_level: minimal`, which the SDK maps to `low`.
 
 ### LSP servers *(v1.0.5)*
 
@@ -717,13 +717,13 @@ See [ADVANCED_USAGE §83](docs/ADVANCED_USAGE.md) for the full registry and per-
 
 ### Qwen 3.7 / Qwen-Anthropic *(v1.0.6)*
 
-The default Qwen model is now `qwen3.8-max-0902` (snapshot 2026-09-02: 1M context, $2/$6 per 1M tokens, multimodal, stronger engineering-scale coding and collaborative agents; `qwen3.8-max` and `qwen3.7-max` stay reachable, and the cheaper `qwen3.8-flash` / `qwen3.8-27b` tiers are in the catalog). Three provider keys access Qwen:
+The default Qwen model is now `qwen4-max` (GA 2026-11-16: 1M context, $1.50/$4.50 per 1M tokens, $0.075 cache hit, thinking with a `low|high|xhigh` effort dial; `qwen3.8-max-0902`, `qwen3.8-max` and `qwen3.7-max` stay reachable, and the cheaper `qwen4-35b-a3b` / `qwen3.8-flash` / `qwen3.8-27b` tiers are in the catalog). Three provider keys access Qwen:
 
 ```php
 // OpenAI-compat endpoint (recommended for parity with the rest of the SDK)
 $agent = new Agent(['provider' => 'qwen', 'api_key' => env('DASHSCOPE_API_KEY')]);
 
-// DashScope native endpoint (use only if you need thinking_budget control — 3.6 family)
+// DashScope native endpoint (use only if you need thinking_budget control)
 $agent = new Agent(['provider' => 'qwen-native', 'api_key' => env('DASHSCOPE_API_KEY')]);
 
 // Anthropic-protocol-compatible endpoint (drop-in for Claude Code clients)
@@ -747,7 +747,7 @@ $agent = new Agent(['provider' => 'meta']);                       // → muse-sp
 $agent->run('refactor this module', ['reasoning_effort' => 'xhigh', 'grounding' => true]);
 ```
 
-`muse-spark-1.3` is the default (1M context, $1.25/$0.15 cached/$4.25 per 1M, text + image + video + audio + PDF input). Reasoning is always on — the dial is `minimal…max` and `reasoning_effort: none` is a 400, so `off` floors at `minimal` (`max` is Standard-tier 1.3 only).
+`muse-spark-1.3` is the default (1M context, $1.25/$0.15 cached/$4.25 per 1M, text + image + video + audio + PDF input). Reasoning is always on — the dial is `minimal…max` and `reasoning_effort: none` is a 400, so `off` floors at `minimal` (`max` exists on Spark 1.3, Muse Wonder and Muse Ember; Spark 1.1 / 1.2 stop at `xhigh`). `muse-wonder-1.0` (preview frontier, $4/$20) and `muse-ember-1.1` (low-cost, $0.07/$0.35) are in the catalog too.
 
 All three Meta protocols are wired: `provider=meta` (Chat Completions), `provider=meta-responses` (Responses — the only route that replays reasoning across turns, use it for agent loops), and Meta's Anthropic-compatible route via `provider=anthropic` + `base_url=https://api.meta.ai`.
 
@@ -764,8 +764,6 @@ $message = $provider->fetch($job);
 $provider->deleteBackground($job);
 ```
 
-> The `-contributor` ids are ~12x cheaper because Meta trains on your prompts and completions. They are catalogued but never aliased — name the id explicitly if you want that trade.
-
 ### Meta Model API — Muse Spark *(v1.1.13)*
 
 Nothing to install beyond the standard package. Issue a key in the Meta Developer Console, then:
@@ -780,8 +778,6 @@ $agent->run('refactor this module', ['reasoning_effort' => 'xhigh', 'grounding' 
 ```
 
 `muse-spark-1.3` is the default (1M context, $1.25/$0.15 cached/$4.25 per 1M, text + image + video + audio + PDF input). Reasoning is always on — the dial is `minimal…max` and `reasoning_effort: none` is a 400, so `off` floors at `minimal`. The same models are reachable over Meta's Anthropic-compatible route with `provider=anthropic` + `base_url=https://api.meta.ai`.
-
-> The `-contributor` ids are ~12x cheaper because Meta trains on your prompts and completions. They are catalogued but never aliased — name the id explicitly if you want that trade.
 
 ### Pi session import *(v1.0.6)*
 

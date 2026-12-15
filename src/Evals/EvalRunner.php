@@ -51,7 +51,7 @@ final class EvalRunner
     }
 
     /**
-     * @param list<string> $modelIds      e.g. ['claude-opus-4-7', 'gpt-4o']
+     * @param list<string> $modelIds      e.g. ['claude-opus-5-5', 'gpt-6.3-astra']
      * @param list<string> $dimensions    e.g. ['coding', 'tool_use']
      * @return array<string, array<string, array<string, mixed>>>  model → dim → result
      */

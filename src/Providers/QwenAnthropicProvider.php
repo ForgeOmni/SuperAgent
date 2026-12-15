@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace SuperAgent\Providers;
 
 /**
- * Qwen 3.7 Max via Anthropic-protocol-compatible endpoint.
+ * Qwen via DashScope's Anthropic-protocol-compatible endpoint.
  *
- * Qwen 3.7 Max (released 2026-05-21) shipped native Anthropic API protocol
- * support — the `/v1/messages` wire is byte-compatible with Anthropic's
- * canonical shape — and Qwen 3.8 Max (GA 2026-08-03) inherits the same
- * endpoint. This lets Claude Code-shaped clients (including
+ * Qwen 3.7 Max (2026-05-21) shipped native Anthropic Messages support —
+ * the `/v1/messages` wire is byte-compatible with Anthropic's canonical
+ * shape — and Qwen 3.8 Max and Qwen4-Max (GA 2026-11-16, the default here)
+ * serve it too. Qwen4-Max takes its effort dial as `output_config.effort`
+ * (low | high | xhigh; minimal → low, medium → high, max → xhigh). This lets Claude Code-shaped clients (including
  * SuperAgent's AnthropicProvider) point at DashScope's Anthropic endpoint
  * and use Qwen as a drop-in for Claude.
  *
@@ -18,7 +19,7 @@ namespace SuperAgent\Providers;
  * base_url override (like the DeepSeek pattern documented in
  * AnthropicProvider's class docblock)?
  *
- *   1. Default model differs (`qwen3.8-max-0902` vs Claude's `claude-opus-*`)
+ *   1. Default model differs (`qwen4-max` vs Claude's `claude-opus-*`)
  *      so callers don't have to spell it on every request.
  *   2. Default base_url targets DashScope, not api.anthropic.com.
  *   3. Skips the Anthropic-OAuth "You are Claude Code" system-prompt
@@ -52,19 +53,21 @@ namespace SuperAgent\Providers;
  *     $agent = new Agent([
  *         'provider' => 'qwen-anthropic',
  *         'api_key'  => env('DASHSCOPE_API_KEY'),
- *         'model'    => 'qwen3.8-max-0902',
+ *         'model'    => 'qwen4-max',
  *         // base_url override if the default suspected URL doesn't work
  *     ]);
  */
 final class QwenAnthropicProvider extends AnthropicProvider
 {
+    use Concerns\ResolvesModelCapabilities;
+
     /**
      * Suspected DashScope Anthropic-compatible endpoint base URL.
      * Replace once Alibaba publishes the canonical path.
      */
     public const DEFAULT_BASE_URL = 'https://dashscope.aliyuncs.com/anthropic-mode/v1';
 
-    public const DEFAULT_MODEL = 'qwen3.8-max-0902';
+    public const DEFAULT_MODEL = 'qwen4-max';
 
     public function __construct(array $config)
     {
@@ -84,6 +87,24 @@ final class QwenAnthropicProvider extends AnthropicProvider
         unset($config['access_token']);
 
         parent::__construct($config);
+    }
+
+    /**
+     * Qwen's effort dial on the Anthropic route: `output_config.effort`,
+     * snapped onto the model's catalog `effort_levels`. Models without a
+     * dial (Qwen 3.x) get [] — the Claude model list in the parent does
+     * not apply here.
+     *
+     * @return array<string, mixed>
+     */
+    public function reasoningEffortFragment(string $effort): array
+    {
+        $levels = $this->effortLevelsFor($this->model, []);
+        if ($levels === [] || self::isEffortOff($effort)) {
+            return [];
+        }
+        $level = self::snapEffort($effort, $levels);
+        return $level === null ? [] : ['output_config' => ['effort' => $level]];
     }
 
     public function name(): string

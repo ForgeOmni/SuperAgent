@@ -51,9 +51,9 @@ class ModelCatalogTest extends TestCase
         $this->assertSame(1_000_000, $caps['max_context'] ?? null);
     }
 
-    public function test_pricing_lookup_for_gemini_25_flash(): void
+    public function test_pricing_lookup_for_gemini_4_hydrogen(): void
     {
-        $p = ModelCatalog::pricing('gemini-2.5-flash');
+        $p = ModelCatalog::pricing('gemini-4-hydrogen');
         $this->assertNotNull($p);
         $this->assertGreaterThan(0.0, $p['input']);
         $this->assertGreaterThan($p['input'], $p['output']);
@@ -64,15 +64,18 @@ class ModelCatalogTest extends TestCase
         $openai = ModelCatalog::modelsFor('openai');
         $this->assertNotEmpty($openai);
         $ids = array_column($openai, 'id');
-        $this->assertContains('gpt-5', $ids);
-        $this->assertContains('gpt-4o', $ids);
+        $this->assertContains('gpt-6.3-astra', $ids);
+        $this->assertContains('gpt-6.2-sol', $ids);
+        // Shut down upstream — no longer listed.
+        $this->assertNotContains('gpt-5', $ids);
+        $this->assertNotContains('gpt-4o', $ids);
     }
 
     public function test_resolve_alias_picks_newest_in_family(): void
     {
-        // "opus" alias should resolve to the newest Opus model (Opus 5 per bundled catalog)
-        $this->assertSame('claude-opus-5', ModelCatalog::resolveAlias('opus'));
-        $this->assertSame('claude-opus-5', ModelCatalog::resolveAlias('CLAUDE-OPUS'));
+        // "opus" alias should resolve to the newest Opus model (Opus 5.5 per bundled catalog)
+        $this->assertSame('claude-opus-5-5', ModelCatalog::resolveAlias('opus'));
+        $this->assertSame('claude-opus-5-5', ModelCatalog::resolveAlias('CLAUDE-OPUS'));
         // Pinned-generation aliases keep pointing at their own generation.
         $this->assertSame('claude-opus-4-8', ModelCatalog::resolveAlias('claude-opus-4-8'));
     }
@@ -139,5 +142,45 @@ class ModelCatalogTest extends TestCase
         $cost = \SuperAgent\CostCalculator::calculate('claude-opus-4-7', $usage);
         // input 5 + output 25 = 30 USD for 1M in/out (official Opus 4.7 pricing)
         $this->assertEqualsWithDelta(30.0, $cost, 0.01);
+    }
+
+    public function test_long_context_tier_applies_above_its_threshold(): void
+    {
+        $below = ModelCatalog::pricingForPrompt('claude-haiku-5-5', 100_000);
+        $this->assertSame(['input' => 0.1, 'output' => 0.5, 'cache_hit_input' => 0.01], $below);
+
+        $above = ModelCatalog::pricingForPrompt('claude-haiku-5-5', 100_001);
+        $this->assertSame(['input' => 0.5, 'output' => 2.5, 'cache_hit_input' => 0.05], $above);
+
+        // Models without a tier keep their base price at any size.
+        $flat = ModelCatalog::pricingForPrompt('claude-opus-5-5', 900_000);
+        $this->assertSame(4.0, $flat['input']);
+    }
+
+    public function test_retired_models_are_gone_from_the_catalog(): void
+    {
+        foreach ([
+            'claude-3-haiku-20240307', 'claude-sonnet-4-5', 'claude-sonnet-4-7', 'claude-opus-4-1',
+            'gpt-5', 'gpt-4o', 'o4-mini', 'gpt-3.5-turbo',
+            'gemini-2.5-pro', 'gemini-3.7-flash', 'gemini-1.5-flash',
+            'grok-build-0.1', 'grok-3', 'deepseek-chat', 'deepseek-reasoner', 'deepseek-v4-flash',
+            'kimi-k2-6', 'qwen3-max', 'MiniMax-M2.7', 'muse-spark-1.3-contributor', 'llama2',
+        ] as $id) {
+            $this->assertNull(ModelCatalog::model($id), "{$id} should no longer be listed");
+        }
+    }
+
+    public function test_no_two_providers_share_a_model_id(): void
+    {
+        // insert() merges rows with the same id, so a duplicate would let one
+        // provider's row overwrite another's capabilities.
+        $data = json_decode((string) file_get_contents(ModelCatalog::bundledPath()), true);
+        $seen = [];
+        foreach ($data['providers'] as $provider => $block) {
+            foreach ($block['models'] as $m) {
+                $this->assertArrayNotHasKey($m['id'], $seen, "{$m['id']} is listed by both {$provider} and " . ($seen[$m['id']] ?? ''));
+                $seen[$m['id']] = $provider;
+            }
+        }
     }
 }

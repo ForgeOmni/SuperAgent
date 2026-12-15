@@ -41,10 +41,10 @@ class MiniMaxProviderTest extends TestCase
         $this->assertSame('minimax', $p->name());
     }
 
-    public function test_default_model_is_m3(): void
+    public function test_default_model_is_m4(): void
     {
         $p = new MiniMaxProvider(['api_key' => 'k']);
-        $this->assertSame('MiniMax-M3', $p->getModel());
+        $this->assertSame('MiniMax-M4', $p->getModel());
     }
 
     public function test_group_id_header_added_when_configured(): void
@@ -72,15 +72,36 @@ class MiniMaxProviderTest extends TestCase
         $this->assertSame('v1/text/chatcompletion_v2', $m->invoke($p));
     }
 
-    public function test_thinking_request_fragment_enables_thinking(): void
+    public function test_m4_thinking_fragment_is_empty_because_always_on(): void
     {
         $p = new MiniMaxProvider(['api_key' => 'k']);
+        $this->assertSame([], $p->thinkingRequestFragment(4000));
+    }
+
+    public function test_m3_thinking_request_fragment_enables_thinking(): void
+    {
+        $p = new MiniMaxProvider(['api_key' => 'k', 'model' => 'MiniMax-M3']);
         $this->assertSame(['thinking' => ['type' => 'enabled']], $p->thinkingRequestFragment(4000));
     }
 
-    public function test_reasoning_effort_maps_to_thinking_modes(): void
+    public function test_m4_effort_dial_never_disables_thinking(): void
     {
-        $p = new MiniMaxProvider(['api_key' => 'k']);
+        foreach (['MiniMax-M4', 'MiniMax-M4-Highspeed', 'MiniMax-M3.1-Flash'] as $id) {
+            $p = new MiniMaxProvider(['api_key' => 'k', 'model' => $id]);
+            // Disabled / `none` would 400 — off degrades to the lowest level.
+            $this->assertSame(['reasoning_effort' => 'low'], $p->reasoningEffortFragment('off'), $id);
+            $this->assertSame(['reasoning_effort' => 'medium'], $p->reasoningEffortFragment('medium'), $id);
+            $this->assertSame(['reasoning_effort' => 'xhigh'], $p->reasoningEffortFragment('xhigh'), $id);
+            $this->assertSame(['reasoning_effort' => 'max'], $p->reasoningEffortFragment('max'), $id);
+            $this->assertSame(['reasoning_effort' => 'low'], $p->reasoningEffortFragment('minimal'), $id);
+            $this->assertSame([], $p->reasoningEffortFragment('adaptive'), $id);
+            $this->assertSame([], $p->reasoningEffortFragment('bogus'), $id);
+        }
+    }
+
+    public function test_m3_reasoning_effort_maps_to_thinking_modes(): void
+    {
+        $p = new MiniMaxProvider(['api_key' => 'k', 'model' => 'MiniMax-M3']);
         $this->assertSame(['thinking' => ['type' => 'disabled']], $p->reasoningEffortFragment('off'));
         $this->assertSame(['thinking' => ['type' => 'adaptive']], $p->reasoningEffortFragment('adaptive'));
         $this->assertSame(['thinking' => ['type' => 'enabled']], $p->reasoningEffortFragment('high'));
@@ -88,9 +109,9 @@ class MiniMaxProviderTest extends TestCase
         $this->assertSame([], $p->reasoningEffortFragment('bogus'));
     }
 
-    public function test_customize_request_body_thinking_toggle(): void
+    public function test_m3_customize_request_body_thinking_toggle(): void
     {
-        $p = new MiniMaxProvider(['api_key' => 'k']);
+        $p = new MiniMaxProvider(['api_key' => 'k', 'model' => 'MiniMax-M3']);
         $m = $this->reflectMethod($p, 'customizeRequestBody');
 
         $body = [];
@@ -104,16 +125,48 @@ class MiniMaxProviderTest extends TestCase
         $body = [];
         $m->invokeArgs($p, [&$body, ['thinking' => false]]);
         $this->assertArrayNotHasKey('thinking', $body);
-    }
-
-    public function test_customize_request_body_reasoning_effort_overlays_thinking(): void
-    {
-        $p = new MiniMaxProvider(['api_key' => 'k']);
-        $m = $this->reflectMethod($p, 'customizeRequestBody');
 
         $body = [];
         $m->invokeArgs($p, [&$body, ['reasoning_effort' => 'off']]);
         $this->assertSame(['type' => 'disabled'], $body['thinking']);
+    }
+
+    public function test_m4_ignores_thinking_toggle(): void
+    {
+        $p = new MiniMaxProvider(['api_key' => 'k']);
+        $m = $this->reflectMethod($p, 'customizeRequestBody');
+
+        foreach (['disabled', 'adaptive', true] as $value) {
+            $body = [];
+            $m->invokeArgs($p, [&$body, ['thinking' => $value]]);
+            $this->assertArrayNotHasKey('thinking', $body);
+        }
+    }
+
+    public function test_m4_uses_max_completion_tokens(): void
+    {
+        $p = new MiniMaxProvider(['api_key' => 'k']);
+        $body = $this->buildBody($p, ['max_tokens' => 2048]);
+        $this->assertSame(2048, $body['max_completion_tokens']);
+        $this->assertArrayNotHasKey('max_tokens', $body);
+
+        $m3 = new MiniMaxProvider(['api_key' => 'k', 'model' => 'MiniMax-M3']);
+        $legacy = $this->buildBody($m3, ['max_tokens' => 2048]);
+        $this->assertSame(2048, $legacy['max_tokens']);
+        $this->assertArrayNotHasKey('max_completion_tokens', $legacy);
+    }
+
+    public function test_service_tier_passes_through(): void
+    {
+        $p = new MiniMaxProvider(['api_key' => 'k']);
+        $this->assertSame('priority', $this->buildBody($p, ['service_tier' => 'priority'])['service_tier']);
+        $this->assertArrayNotHasKey('service_tier', $this->buildBody($p, []));
+    }
+
+    private function buildBody(MiniMaxProvider $p, array $options): array
+    {
+        $m = $this->reflectMethod($p, 'buildRequestBody');
+        return $m->invoke($p, [], [], null, $options);
     }
 
     private function reflectMethod(object $p, string $name): \ReflectionMethod

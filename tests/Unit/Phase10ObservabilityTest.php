@@ -272,19 +272,19 @@ class Phase10ObservabilityTest extends TestCase
         
         // Track LLM usage
         $cost = $tracker->trackLLMUsage(
-            model: 'claude-3-sonnet',
+            model: 'claude-sonnet-5-5',
             inputTokens: 1000,
             outputTokens: 2000,
             sessionId: 'test_session'
         );
         
-        // Claude-3-sonnet: $3/1M input, $15/1M output
-        $expectedCost = (1000 / 1_000_000 * 3.0) + (2000 / 1_000_000 * 15.0);
+        // Sonnet 5.5: $2/1M input, $10/1M output (from the model catalog)
+        $expectedCost = (1000 / 1_000_000 * 2.0) + (2000 / 1_000_000 * 10.0);
         $this->assertEquals(round($expectedCost, 6), $cost);
         
         // Track more usage
         $tracker->trackLLMUsage(
-            model: 'gpt-4',
+            model: 'gpt-6.2-sol',
             inputTokens: 500,
             outputTokens: 1000,
             sessionId: 'test_session'
@@ -296,8 +296,8 @@ class Phase10ObservabilityTest extends TestCase
         $this->assertEquals(1500, $sessionCosts['total_input_tokens']);
         $this->assertEquals(3000, $sessionCosts['total_output_tokens']);
         $this->assertEquals(2, $sessionCosts['request_count']);
-        $this->assertContains('claude-3-sonnet', $sessionCosts['models_used']);
-        $this->assertContains('gpt-4', $sessionCosts['models_used']);
+        $this->assertContains('claude-sonnet-5-5', $sessionCosts['models_used']);
+        $this->assertContains('gpt-6.2-sol', $sessionCosts['models_used']);
     }
 
     /**
@@ -331,16 +331,17 @@ class Phase10ObservabilityTest extends TestCase
     {
         $tracker = CostTracker::getInstance();
         
-        $pricing = $tracker->getModelPricing();
-        $this->assertArrayHasKey('claude-3-opus', $pricing);
-        $this->assertArrayHasKey('gpt-4', $pricing);
-        
+
         // Update pricing
         $tracker->updateModelPricing('custom-model', 5.0, 10.0);
         
         $cost = $tracker->trackLLMUsage('custom-model', 1000, 1000);
         $expectedCost = (1000 / 1_000_000 * 5.0) + (1000 / 1_000_000 * 10.0);
         $this->assertEquals(round($expectedCost, 6), $cost);
+        $this->assertArrayHasKey('custom-model', $tracker->getModelPricing());
+
+        // A model with no override is priced from the shared catalog.
+        $this->assertEquals(round(1000 / 1_000_000 * 4.0 + 1000 / 1_000_000 * 20.0, 6), $tracker->trackLLMUsage('claude-opus-5-5', 1000, 1000));
     }
 
     /**

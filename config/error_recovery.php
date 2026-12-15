@@ -99,15 +99,16 @@ return [
      */
     'fallback_models' => [
         // Anthropic models
-        'claude-3-opus-20240229' => 'claude-3-sonnet-20240229',
-        'claude-3-sonnet-20240229' => 'claude-3-haiku-20240307',
-        'claude-3-haiku-20240307' => null, // No fallback
-        
+        'claude-fable-5-2' => 'claude-opus-5-5',
+        'claude-opus-5-5' => 'claude-sonnet-5-5',
+        'claude-sonnet-5-5' => 'claude-haiku-5-5',
+        'claude-haiku-5-5' => null, // No fallback
+
         // OpenAI models
-        'gpt-4-turbo-preview' => 'gpt-4',
-        'gpt-4' => 'gpt-3.5-turbo',
-        'gpt-3.5-turbo' => null, // No fallback
-        
+        'gpt-6.3-astra' => 'gpt-6.2-sol',
+        'gpt-6.2-sol' => 'gpt-6-luna',
+        'gpt-6-luna' => null, // No fallback
+
         // Add more model fallbacks as needed
     ],
     

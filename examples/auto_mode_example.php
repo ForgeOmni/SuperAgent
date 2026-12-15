@@ -129,7 +129,7 @@ echo "=== Example 5: Fluent API ===\n";
 //             'enable_display' => true,
 //         ],
 //     ])
-//     ->withModel('claude-3-opus-20240229')
+//     ->withModel('claude-opus-5-5')
 //     ->withMaxTurns(10);
 
 echo "Agent can be configured with fluent API for auto-mode detection\n";

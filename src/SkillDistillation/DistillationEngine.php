@@ -28,20 +28,23 @@ class DistillationEngine
         'claude-opus' => 100,
         'claude-sonnet' => 30,
         'claude-haiku' => 5,
-        'gpt-4o' => 25,
-        'gpt-4o-mini' => 3,
-        'gpt-4-turbo' => 60,
-        'gpt-4' => 80,
-        'gpt-3.5' => 2,
+        'gpt-6.3-astra' => 100,
+        'gpt-6.2-astra' => 100,
+        'gpt-6-astra' => 120,
+        'gpt-6.2-sol' => 25,
+        'gpt-6.1-terra' => 12,
+        'gpt-6-luna' => 1,
     ];
 
     /** Model downgrade map: source prefix → recommended target */
     private const MODEL_DOWNGRADE_MAP = [
-        'claude-opus' => 'claude-sonnet-4-20250514',
-        'claude-sonnet' => 'claude-haiku-4-5-20251001',
-        'gpt-4o' => 'gpt-4o-mini',
-        'gpt-4-turbo' => 'gpt-4o-mini',
-        'gpt-4' => 'gpt-4o-mini',
+        'claude-fable' => 'claude-sonnet-5-5',
+        'claude-opus' => 'claude-sonnet-5-5',
+        'claude-sonnet' => 'claude-haiku-5-5',
+        'gpt-6.3-astra' => 'gpt-6.2-sol',
+        'gpt-6.2-astra' => 'gpt-6.2-sol',
+        'gpt-6-astra' => 'gpt-6.2-sol',
+        'gpt-6.2-sol' => 'gpt-6-luna',
     ];
 
     private DistillationStore $store;

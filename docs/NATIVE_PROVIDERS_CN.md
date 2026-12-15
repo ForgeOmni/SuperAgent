@@ -59,15 +59,23 @@ $provider = ProviderRegistry::createWithRegion('qwen', 'us', ['api_key' => '...'
 
 | Provider | 默认模型 | 支持区域 → endpoint |
 |---|---|---|
-| **kimi** | `kimi-k3` | `intl` → api.moonshot.ai<br>`cn` → api.moonshot.cn |
-| **qwen** | `qwen3.6-max-preview` | `intl` → dashscope-intl.aliyuncs.com (Singapore)<br>`us` → dashscope-us.aliyuncs.com (Virginia)<br>`cn` → dashscope.aliyuncs.com (Beijing)<br>`hk` → cn-hongkong.dashscope.aliyuncs.com |
-| **glm** | `glm-4.6` | `intl` → api.z.ai/api/paas/v4<br>`cn` → open.bigmodel.cn/api/paas/v4 |
-| **minimax** | `MiniMax-M2.7` | `intl` → api.minimax.io<br>`cn` → api.minimaxi.com |
+| **kimi** | `kimi-k3.1-pro` | `intl` → api.moonshot.ai<br>`cn` → api.moonshot.cn |
+| **qwen** | `qwen4-max` | `intl` → dashscope-intl.aliyuncs.com (Singapore)<br>`us` → dashscope-us.aliyuncs.com (Virginia)<br>`cn` → dashscope.aliyuncs.com (Beijing)<br>`hk` → cn-hongkong.dashscope.aliyuncs.com |
+| **glm** | `glm-5.4` | `intl` → api.z.ai/api/paas/v4<br>`cn` → open.bigmodel.cn/api/paas/v4 |
+| **minimax** | `MiniMax-M4` | `intl` → api.minimax.io<br>`cn` → api.minimaxi.com |
 
-> `kimi-k3`（2026-07-16）是当前 Kimi 旗舰兼默认模型：2.8T 开放权重多模态推理模型
-> （MoE，896 专家激活 16 个），1M token 上下文，thinking 常开，$3 输入 /
-> $0.30 缓存命中 / $15 输出 每 M。`kimi` 别名解析到它；`kimi-k2-6` 仍可通过
-> id 或 `k2` / `kimi-k2` 别名使用。
+> `MiniMax-M4`（2026-12-03）是当前旗舰兼 provider 默认模型：1M 上下文，
+> 原生多模态，thinking 常开，$0.80 输入 / $0.05 缓存读取 / $3.10 输出 每 M。
+> `minimax` 别名解析到它；`MiniMax-M3`（`m3` 别名）与 `MiniMax-M3.1-Flash`
+> 仍可通过 id 使用。
+
+> `kimi-k3.1-pro`（2026-10-23）是当前 Kimi 旗舰兼默认模型：1M token 上下文，
+> thinking 常开，$2 输入 / $0.20 缓存命中 / $10 输出 每 M。`kimi` 别名解析到它；
+> `kimi-k3`（上一代旗舰，$3 / $0.30 / $15）仍可通过 id 或 `k3` 别名使用。
+
+> `qwen4-max`（2026-11-16 GA，$1.50 输入 / $0.075 缓存命中 / $4.50 输出 每 M）
+> 与 `glm-5.4`（$1.40 输入 / $0.26 缓存 / $4.40 输出 每 M）分别是 Qwen 和 GLM
+> 的默认模型，两者都支持 1M token 上下文。
 
 全量模型清单：`superagent models list` 或查 `resources/models.json`。
 
@@ -75,7 +83,7 @@ $provider = ProviderRegistry::createWithRegion('qwen', 'us', ['api_key' => '...'
 
 ## 3. 各家原生能力
 
-### 3.1 Kimi K3 / K2.6
+### 3.1 Kimi K3.1 Pro / K3
 
 | 能力 | 用法 |
 |---|---|
@@ -85,15 +93,14 @@ $provider = ProviderRegistry::createWithRegion('qwen', 'us', ['api_key' => '...'
 | **Agent Swarm**（300 sub-agents / 4000 步） | 内置工具 `kimi_swarm` —— 任何主脑可调用；REST schema 为 Moonshot 未公开前的**临时实现**，官方发布后替换 |
 | Context Caching | 服务器端自动（不需显式标记） |
 
-### 3.2 Qwen3.6-Max-Preview
+### 3.2 Qwen4-Max
 
 > **默认路径：** OpenAI 兼容端点 `<region>/compatible-mode/v1/chat/completions` —— Alibaba 自家 qwen-code CLI **只用这个端点**。历史的 DashScope `text-generation/generation` body shape 仍可通过 `provider: qwen-native` 获取（见下文）。
 
 | 能力 | 用法 |
 |---|---|
 | **Thinking**（请求级） | `$options['features']['thinking']` —— body root 发 `enable_thinking: true`。OpenAI 兼容端**没有 `thinking_budget`**；budget 参数收下但不落 wire（`SUPERAGENT_DEBUG=1` 时打 warning）。需要 budget 控制请用 `provider: qwen-native` |
-| **Qwen-Long**（10M tokens via 文件引用） | 内置工具 `qwen_long_file` 上传，回传 `fileid://xxx`；放进 system message 即可让 Qwen-Long 访问。**注意：当前只支持 `cn` region**。`qwen` 和 `qwen-native` 两种 provider 下都可用 —— 工具会从 provider 的 host 自己解出上传端点 |
-| 多模态（VL / Omni） | 用 `qwen3-vl-plus` / `qwen3-omni` 模型 |
+| 多模态（图像 / 视频） | `qwen4-max`（默认）、`qwen3.8-flash`、`qwen3.7-plus` 与 `qwen3.8-27b` 支持图像输入 |
 | OCR | 用 `qwen-vl-ocr` 模型 |
 
 **Legacy `qwen-native` provider。** 需要 DashScope 原生 body shape（`input.messages` + `parameters.*`，含 `thinking_budget` 和 `enable_code_interpreter`）时：
@@ -118,12 +125,14 @@ GLM 的特色是**工具以独立 REST endpoint 暴露**，因此主 LLM 可以�
 | **ASR**（语音转文本，GLM-ASR-2512） | 内置工具 `glm_asr` |
 | Agentic 基准最强开源模型 | 用 `glm-5`（744B / 40B active）— MCP-Atlas / τ²-Bench / BrowseComp 开源第一 |
 
-### 3.4 MiniMax M2.7
+### 3.4 MiniMax M4 / M3
 
-M2.7 是**自进化 agent 模型**，多 agent 协作能力训练在模型里（不靠 prompt 工程）。
+**M4**（默认，2026-12-03 发布）是旗舰：1M 上下文、原生多模态（图像**与视频**输入），thinking 常开并带 `low…max` effort 档位。**M3** 仍是**自进化 agent 模型**，多 agent 协作与 skills 能力训练在模型里（不靠 prompt 工程）。
 
 | 能力 | 用法 |
 |---|---|
+| **交错式思考**（M3 单模型开关；M4 / M3.1-Flash 上常开） | `$options['thinking'] = true` / `'disabled'` / `'adaptive'`，或 `$options['reasoning_effort'] = 'off'｜'adaptive'｜'high'`，或通用的 `$options['features']['thinking']`。`adaptive`（模型自行决定深度）是 MiniMax 推荐的默认值；思考与非思考同价。推理链以 `thinking` content block 回传。 |
+| **原生多模态**（M4 / M3） | 标准 OpenAI 风格 content part —— 消息内容里的 `image_url` 与 `video_url`，无需特殊标志位。 |
 | **Agent Teams**（原生多 agent，角色边界 + 对抗推理 + 协议遵守） | `$options['features']['agent_teams']` + `roles` / `objective` |
 | **Skills**（2000+ token skill，97% 遵循率） | `SkillManager` + `SkillInjector` 自动注入 system prompt |
 | **Dynamic Tool Search**（模型自己找工具） | 把所有相关工具挂上即可 |
@@ -302,7 +311,7 @@ superagent swarm "分析这个 repo 并生成 PPT" --max-sub-agents 100
 # → native_swarm (Kimi)
 
 superagent swarm "写市场分析" --role researcher:搜资料 --role writer:撰写
-# → agent_teams (MiniMax M2.7)
+# → agent_teams (MiniMax)
 
 superagent swarm "简单并行任务"
 # → local_swarm（走 src/Swarm/ 现有基础设施）

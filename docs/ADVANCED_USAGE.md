@@ -471,11 +471,11 @@ Repeats a body of steps until an exit condition is met or the iteration limit is
         parallel:
           - name: claude-review
             agent: reviewer
-            model: claude-sonnet-4-20250514
+            model: claude-sonnet-5-5
             prompt: "Review for logic bugs"
           - name: gpt-review
             agent: reviewer
-            model: gpt-4o
+            model: gpt-6.3-astra
             prompt: "Review for security issues"
       - name: fix
         agent: code-writer
@@ -2241,7 +2241,7 @@ $config = BudgetConfig::fromArray([
 ]);
 
 $autopilot = new CostAutopilot($config);
-$autopilot->setCurrentModel('claude-opus-4-20250514');
+$autopilot->setCurrentModel('claude-opus-5-5');
 
 $decision = $autopilot->evaluate($sessionCostUsd);
 
@@ -2702,11 +2702,11 @@ $boosted = $config->maybeApplyUltrathink('ultrathink: analyze the race condition
 // mode=enabled, budget=128000
 
 // Model capability detection
-ThinkingConfig::modelSupportsThinking('claude-opus-4-20260401');   // true
+ThinkingConfig::modelSupportsThinking('claude-opus-4-8');   // true
 ThinkingConfig::modelSupportsAdaptiveThinking('claude-opus-4-6');   // true
 
 // API parameters
-$param = $config->toApiParameter('claude-sonnet-4-20260401');
+$param = $config->toApiParameter('claude-sonnet-4-6');
 // ['type' => 'enabled', 'budget_tokens' => 20000]
 ```
 
@@ -2838,14 +2838,14 @@ Bridge Mode wraps any `LLMProvider` with an enhancement pipeline. Two phases per
 use SuperAgent\Bridge\BridgeFactory;
 
 // Auto-detect provider from config, apply all enabled enhancers
-$provider = BridgeFactory::createProvider('gpt-4o');
+$provider = BridgeFactory::createProvider('gpt-6.3-astra');
 
 // Or wrap an existing provider
 $enhanced = BridgeFactory::wrapProvider($openai);
 
 // Or assemble manually
 $enhanced = new EnhancedProvider(
-    inner: new OllamaProvider(['base_url' => 'http://localhost:11434', 'model' => 'codellama']),
+    inner: new OllamaProvider(['base_url' => 'http://localhost:11434', 'model' => 'qwen3-coder']),
     enhancers: [new SystemPromptEnhancer(), new BashSecurityEnhancer()],
 );
 ```
@@ -2881,21 +2881,21 @@ Five independent subsystems, all gated behind a master `telemetry.enabled` switc
 // Tracing
 $tracing = TracingManager::getInstance();
 $span = $tracing->startInteractionSpan('user-query');
-$llmSpan = $tracing->startLLMRequestSpan('claude-3-sonnet', $messages);
+$llmSpan = $tracing->startLLMRequestSpan('claude-sonnet-5-5', $messages);
 $tracing->endSpan($llmSpan, ['input_tokens' => 1500]);
 
 // Structured Logging (auto-sanitizes sensitive data)
 $logger = StructuredLogger::getInstance();
-$logger->logLLMRequest('claude-3-sonnet', $messages, $response, 1250.5);
+$logger->logLLMRequest('claude-sonnet-5-5', $messages, $response, 1250.5);
 
 // Metrics
 $metrics = MetricsCollector::getInstance();
-$metrics->incrementCounter('llm.requests', 1, ['model' => 'claude-3-sonnet']);
+$metrics->incrementCounter('llm.requests', 1, ['model' => 'claude-sonnet-5-5']);
 $metrics->recordHistogram('llm.request_duration_ms', 1250.5);
 
 // Cost Tracking
 $tracker = CostTracker::getInstance();
-$cost = $tracker->trackLLMUsage('claude-3-sonnet', 1500, 800, 'sess-abc');
+$cost = $tracker->trackLLMUsage('claude-sonnet-5-5', 1500, 800, 'sess-abc');
 
 // Event Dispatching
 $dispatcher = EventDispatcher::getInstance();
@@ -3365,7 +3365,7 @@ All optimizations are initialized automatically in the `QueryEngine` constructor
     ],
     'model_routing' => [
         'enabled' => env('SUPERAGENT_OPT_MODEL_ROUTING', true),
-        'fast_model' => env('SUPERAGENT_OPT_FAST_MODEL', 'claude-haiku-4-5-20251001'),
+        'fast_model' => env('SUPERAGENT_OPT_FAST_MODEL', 'claude-haiku-5-5'),
         'min_turns_before_downgrade' => 2,
     ],
     'response_prefill' => [
@@ -3458,7 +3458,7 @@ Auto-downgrades to a cheaper model for pure tool-call turns (no text, just tool_
 ```php
 use SuperAgent\Optimization\ModelRouter;
 
-$router = ModelRouter::fromConfig('claude-sonnet-4-6-20250627');
+$router = ModelRouter::fromConfig('claude-sonnet-5-5');
 
 // Returns fast model or null (use primary)
 $model = $router->route($messages, $turnCount);
@@ -5328,7 +5328,7 @@ Routes simple queries to cheaper models based on content analysis, complementing
 'optimization' => [
     'query_complexity_routing' => [
         'enabled' => true,
-        'fast_model' => 'claude-haiku-4-5-20251001',
+        'fast_model' => 'claude-haiku-5-5',
         'max_simple_chars' => 200,
         'max_simple_words' => 40,
         'max_simple_newlines' => 2,
@@ -5343,7 +5343,7 @@ use SuperAgent\Optimization\QueryComplexityRouter;
 
 $router = QueryComplexityRouter::fromConfig($currentModel);
 
-$model = $router->route('What time is it?');           // 'claude-haiku-4-5-20251001'
+$model = $router->route('What time is it?');           // 'claude-haiku-5-5'
 $model = $router->route('Debug the auth bug in...');   // null (use primary)
 
 // Detailed analysis
@@ -5700,7 +5700,7 @@ $result = CollaborationPipeline::create()
         $phase->dependsOn('implement');
         // Mix providers: use OpenAI for structured review
         $phase->withAgentProvider('reviewer',
-            AgentProviderConfig::crossProvider('openai', ['model' => 'gpt-4o'])
+            AgentProviderConfig::crossProvider('openai', ['model' => 'gpt-6.3-astra'])
         );
         $phase->addAgent(new AgentSpawnConfig(name: 'reviewer', prompt: 'Review the code...'));
     })
@@ -5727,7 +5727,7 @@ echo $result->summary();
 AgentProviderConfig::sameProvider('anthropic', $credentialPool);
 
 // Pattern 2: Cross provider per agent
-AgentProviderConfig::crossProvider('openai', ['model' => 'gpt-4o']);
+AgentProviderConfig::crossProvider('openai', ['model' => 'gpt-6.3-astra']);
 
 // Pattern 3: Fallback chain
 AgentProviderConfig::withFallbackChain(['anthropic', 'openai', 'ollama']);
@@ -5756,9 +5756,9 @@ $pipeline->addListener(new class extends AbstractPipelineListener {
 
 | Tier | Name | Default Model | Cost Multiplier | Use Cases |
 |------|------|--------------|-----------------|-----------|
-| 1 | Power | claude-opus-4 | 5.0x | Synthesis, coordination, architecture |
-| 2 | Balance | claude-sonnet-4 | 1.0x | Code writing, debugging, analysis |
-| 3 | Speed | claude-haiku-4 | 0.27x | Research, extraction, testing, chat |
+| 1 | Power | claude-opus-5-5 | 5.0x | Synthesis, coordination, architecture |
+| 2 | Balance | claude-sonnet-5-5 | 1.0x | Code writing, debugging, analysis |
+| 3 | Speed | claude-haiku-5-5 | 0.27x | Research, extraction, testing, chat |
 
 ### Routing Rules
 
@@ -5784,14 +5784,14 @@ use SuperAgent\Coordinator\TaskRouter;
 // Standalone routing
 $router = TaskRouter::withDefaults();
 $route = $router->route('Research the latest API docs for Redis');
-// → tier: 3, model: claude-haiku-4, reason: "Task type 'research' → Tier 3 (Speed)"
+// → tier: 3, model: claude-haiku-5-5, reason: "Task type 'research' → Tier 3 (Speed)"
 
 // Custom tier models (use OpenAI instead of Anthropic)
 $router = TaskRouter::fromConfig([
     'tier_models' => [
-        1 => ['provider' => 'openai', 'model' => 'gpt-4o'],
-        2 => ['provider' => 'openai', 'model' => 'gpt-4o'],
-        3 => ['provider' => 'openai', 'model' => 'gpt-4o-mini'],
+        1 => ['provider' => 'openai', 'model' => 'gpt-6.3-astra'],
+        2 => ['provider' => 'openai', 'model' => 'gpt-6.2-sol'],
+        3 => ['provider' => 'openai', 'model' => 'gpt-6-luna'],
     ],
 ]);
 
@@ -5800,7 +5800,7 @@ $pipeline = CollaborationPipeline::create()
     ->withAutoRouting($router)
     ->phase('research', function ($phase) {
         $phase->addAgent(new AgentSpawnConfig(name: 'a', prompt: 'Research...'));
-        // Automatically routed to gpt-4o-mini (Tier 3)
+        // Automatically routed to gpt-6-luna (Tier 3)
     });
 ```
 
@@ -5893,7 +5893,7 @@ $policy = AgentRetryPolicy::default()
     ->withBackoff('linear', 500, 10000)  // 500ms, 1000ms, 1500ms...
     ->withJitter(false)
     ->withCredentialRotation(true)
-    ->withProviderFallback('openai', ['model' => 'gpt-4o'])
+    ->withProviderFallback('openai', ['model' => 'gpt-6.3-astra'])
     ->withProviderFallback('ollama');
 ```
 
@@ -5960,7 +5960,7 @@ $app = \SuperAgent\Foundation\Application::bootstrap(
     basePath: getcwd(),
     overrides: [
         'superagent.default_provider' => 'openai',
-        'superagent.model' => 'gpt-5',
+        'superagent.model' => 'gpt-6.3-astra',
     ],
 );
 
@@ -6032,7 +6032,7 @@ superagent auth login codex
 - header: `Authorization: Bearer …` (no `x-api-key`)
 - header: `anthropic-beta: oauth-2025-04-20`
 - **system block**: auto-prepends the literal `"You are Claude Code, Anthropic's official CLI for Claude."` string as the first `system` block. User-supplied system prompt is preserved as the second block. Required — without it the API returns an obfuscated `HTTP 429 rate_limit_error`
-- **model rewrite**: any legacy id (`claude-3*`, `claude-2*`, `claude-instant*`) is silently rewritten to `claude-opus-4-5` since Claude subscription tokens don't authorize them
+- **model rewrite**: any legacy id (`claude-3*`, `claude-2*`, `claude-instant*`) is silently rewritten to `claude-opus-5-5` since Claude subscription tokens don't authorize them
 
 `OpenAIProvider` (`auth_mode=oauth`):
 - header: `Authorization: Bearer …`
@@ -6082,30 +6082,34 @@ $store->store('anthropic', 'auth_mode', 'oauth');
 
 ```
 > /model
-Current model: claude-sonnet-4-5
+Current model: claude-sonnet-5-5
 
 Available models:
-  1) claude-opus-4-5 — Opus 4.5 — top reasoning
-  2) claude-sonnet-4-5 — Sonnet 4.5 — balanced *
-  3) claude-haiku-4-5 — Haiku 4.5 — fast + cheap
-  4) claude-opus-4-1 — Opus 4.1
-  5) claude-sonnet-4 — Sonnet 4
+  1) claude-opus-5-5 — Opus 5.5 — flagship Opus; thinking always on, effort low…max (default medium)
+  2) claude-fable-5-2 — Fable 5.2 — most capable; thinking always on, no forced tool_choice
+  3) claude-sonnet-5-5 — Sonnet 5.5 — balanced; adaptive thinking or between_tools *
+  4) claude-haiku-5-5 — Haiku 5.5 — fastest + cheapest; tiered above 100K prompt tokens
+  5) claude-opus-5 — Opus 5 — previous flagship Opus
+  …
 
 Usage: /model <id|number|alias>
 ```
 
 - `/model` / `/model list` → numbered catalog (active model marked `*`)
 - `/model 1` → select by number
-- `/model claude-haiku-4-5` → select by id (original behavior preserved)
+- `/model claude-haiku-5-5` → select by id (original behavior preserved)
 
 Catalog is provider-aware (inferred from `ctx['provider']` or current model prefix). Current catalogs:
 
 | Provider | Models |
 | --- | --- |
-| anthropic | Opus 4.5, Sonnet 4.5, Haiku 4.5, Opus 4.1, Sonnet 4 |
-| openai | GPT-5, GPT-5-mini, GPT-4o, o4-mini |
-| openrouter | anthropic/claude-opus-4-5, anthropic/claude-sonnet-4-5, openai/gpt-5 |
-| ollama | llama3.1, qwen2.5-coder |
+| anthropic | Opus 5.5, Fable 5.2, Sonnet 5.5, Haiku 5.5, Opus 5, Fable 5.1, Sonnet 5, Opus 4.8, Haiku 4.5 |
+| openai | GPT-6.3 Astra, GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Luna, GPT-6 Astra, GPT-5.6 Sol, GPT-5.5, GPT-5.4 |
+| grok | grok-4.7, grok-4.6, grok-4.5, grok-4.3 |
+| gemini | gemini-4-hydrogen, gemini-4-neon, gemini-4-carbon, gemini-3.8-flash, gemini-3.6-flash, gemini-3.1-pro-preview, gemini-3.5-flash-lite |
+| meta | muse-spark-1.3, muse-wonder-1.0, muse-ember-1.1, muse-spark-1.2 |
+| openrouter | anthropic/claude-opus-5.5, anthropic/claude-sonnet-5.5, openai/gpt-6.3-astra |
+| ollama | gemma4, qwen3.8, gpt-oss |
 
 ### Extending the catalog
 
@@ -6202,7 +6206,7 @@ For a plain callable interface without REPL state:
 ```php
 $agent = (new AgentFactory())->createAgent([
     'provider' => 'anthropic',
-    'model' => 'claude-opus-4-5',
+    'model' => 'claude-opus-5-5',
 ]);
 
 $result = $agent->prompt('summarize this diff'); // AgentResult
@@ -6227,17 +6231,17 @@ $gemini = ProviderRegistry::createFromEnv('gemini');
 // Explicit config
 $gemini = ProviderRegistry::create('gemini', [
     'api_key' => 'AIzaSy…',
-    'model' => 'gemini-2.5-flash',
+    'model' => 'gemini-4-hydrogen',
     'max_tokens' => 8192,
 ]);
 
-$gemini->setModel('gemini-1.5-pro');
+$gemini->setModel('gemini-4-carbon');
 ```
 
 ### CLI
 
 ```bash
-superagent -p gemini -m gemini-2.5-flash "summarize this README"
+superagent -p gemini -m gemini-3.8-flash "summarize this README"
 superagent auth login gemini        # import tokens from @google/gemini-cli or env
 superagent init                     # pick option 5) gemini
 /model list                         # picker now includes Gemini when active
@@ -6264,7 +6268,7 @@ Three subtleties worth knowing:
 
 ### Pricing / telemetry
 
-The dynamic `ModelCatalog` (see section 33) ships pricing for all Gemini 1.5 and 2.x models — `gemini-2.5-pro`, `gemini-2.5-flash`, `gemini-2.0-flash`, `gemini-2.0-flash-lite`, `gemini-1.5-pro`, `gemini-1.5-flash`, `gemini-1.5-flash-8b`. `CostCalculator::calculate($model, $usage)` pulls from the catalog first, so cost tracking / NDJSON logs / telemetry / `/cost` all work out of the box.
+The dynamic `ModelCatalog` (see section 33) ships pricing for every current Gemini model — `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-pro-preview`, `gemini-3.1-flash-lite`, `gemini-3-flash-preview`, `gemini-2.5-flash-lite`. `CostCalculator::calculate($model, $usage)` pulls from the catalog first, so cost tracking / NDJSON logs / telemetry / `/cost` all work out of the box.
 
 ### Gotchas
 
@@ -6318,19 +6322,20 @@ Auto-refresh is silent-failing: if the network call times out or the response is
 
 ```json
 {
-  "_meta": { "schema_version": 1, "updated": "2026-04-19" },
+  "_meta": { "schema_version": 2, "updated": "2026-12-14" },
   "providers": {
     "anthropic": {
       "env": "ANTHROPIC_API_KEY",
       "models": [
         {
-          "id": "claude-opus-4-7",
+          "id": "claude-opus-5-5",
           "family": "opus",
-          "date": "20260301",
-          "input": 15.0,
-          "output": 75.0,
+          "date": "20260922",
+          "input": 4.0,
+          "output": 20.0,
+          "cache_hit_input": 0.2,
           "aliases": ["opus", "claude-opus"],
-          "description": "Opus 4.7 — top reasoning"
+          "description": "Opus 5.5 — flagship Opus"
         }
       ]
     },
@@ -6350,9 +6355,9 @@ Auto-refresh is silent-failing: if the network call times out or the response is
 use SuperAgent\Providers\ModelCatalog;
 
 // Read
-ModelCatalog::pricing('claude-opus-4-7');   // ['input' => 15.0, 'output' => 75.0]
-ModelCatalog::modelsFor('gemini');          // [['id' => 'gemini-2.5-pro', …], …]
-ModelCatalog::resolveAlias('opus');         // 'claude-opus-4-7'
+ModelCatalog::pricing('claude-opus-4-7');   // ['input' => 5.0, 'output' => 25.0, 'cache_hit_input' => null]
+ModelCatalog::modelsFor('gemini');          // [['id' => 'gemini-4-carbon', …], …]
+ModelCatalog::resolveAlias('opus');         // 'claude-opus-5-5'
 
 // Write (runtime, highest precedence)
 ModelCatalog::register('my-custom-model', [
@@ -6481,12 +6486,12 @@ $provider->chat($messages, $tools, $system, [
 ]);
 ```
 
-Over the wire to Kimi:
+Over the wire to Kimi, on a model that still takes the thinking toggle (`kimi-for-coding`):
 ```json
-{"model": "kimi-k2-6", ..., "reasoning_effort": "medium", "thinking": {"type": "enabled"}}
+{"model": "kimi-for-coding", ..., "reasoning_effort": "medium", "thinking": {"type": "enabled"}}
 ```
 
-Budget buckets: `<2000 → low`, `2000..8000 → medium` (the default 4000 lands here), `>8000 → high`. Map comes from `KimiProvider::thinkingRequestFragment()` which `FeatureDispatcher` deep-merges into the request body.
+Budget buckets: `<2000 → low`, `2000..8000 → medium` (the default 4000 lands here), `>8000 → high`. Map comes from `KimiProvider::thinkingRequestFragment()` which `FeatureDispatcher` deep-merges into the request body. The K3.x models (`kimi-k3.1-pro`, the default, and `kimi-k3`) think on every request and have no `thinking` parameter, so the fragment is empty there — the server default effort (`max`) applies; pass `reasoning_effort` (`low | high | max`) to lower it.
 
 ### Prompt cache — session-keyed, not block-marked
 
@@ -6568,7 +6573,7 @@ $models = ModelCatalogRefresher::refresh('openai', [
     'api_key' => getenv('OPENAI_API_KEY'),  // explicit override; falls back to env
     'timeout' => 20,
 ]);
-// Returns: [['id' => 'gpt-5', 'context_length' => 400000, '_raw' => [...]], ...]
+// Returns: [['id' => 'gpt-6.3-astra', 'context_length' => 1050000, '_raw' => [...]], ...]
 
 $results = ModelCatalogRefresher::refreshAll(timeout: 20);
 // Returns: ['openai' => ['ok' => true, 'count' => 42], 'anthropic' => ['ok' => false, 'error' => 'no API key in env'], ...]
@@ -6828,8 +6833,8 @@ markers on the system message, last tool definition, and (when
 
 ### Vision auto-flag
 
-Models matching `qwen-vl*` / `qwen3-vl*` / `qwen3.5-plus*` /
-`qwen3-omni*` automatically get `vl_high_resolution_images: true`
+Models matching `qwen-vl*` / `qwen3-omni*` / `qwen3.7-plus*` /
+`qwen3.8-*` / `qwen4*` automatically get `vl_high_resolution_images: true`
 injected into the request body. Without it, large images get
 downsampled server-side, hurting OCR / detailed-image tasks.
 Test the predicate directly via `QwenProvider::isVisionModel($id)`.
@@ -7175,7 +7180,7 @@ $agent = ProviderRegistry::createForHost($aiProvider->sdkKey, [
 ### Minimal example
 
 ```php
-$agent = new Agent(['provider' => 'openai-responses', 'model' => 'gpt-5']);
+$agent = new Agent(['provider' => 'openai-responses', 'model' => 'gpt-6.3-astra']);
 
 $result = $agent->run('analyse the repo', [
     'reasoning'        => ['effort' => 'high', 'summary' => 'auto'],
@@ -7229,7 +7234,7 @@ the provider into Azure mode: `api-version` query-string added
 ```php
 new Agent([
     'provider'          => 'openai-responses',
-    'base_url'          => 'https://my-resource.openai.azure.com/openai/deployments/gpt-5',
+    'base_url'          => 'https://my-resource.openai.azure.com/openai/deployments/gpt-6.3-astra',
     'api_key'           => getenv('AZURE_OPENAI_API_KEY'),
     'azure_api_version' => '2025-04-01-preview',
 ]);
@@ -7632,7 +7637,7 @@ $agent->run('analyse this codebase');
 
 // Swap to Kimi for the next phase. The history is preserved and
 // re-encoded into Kimi's OpenAI-compatible wire on the next call.
-$agent->switchProvider('kimi', ['api_key' => $kimiKey, 'model' => 'kimi-k2-6'])
+$agent->switchProvider('kimi', ['api_key' => $kimiKey, 'model' => 'kimi-k3.1-pro'])
       ->run('write the unit tests');
 ```
 
@@ -7717,14 +7722,14 @@ also be smaller than the source's. `lastHandoffTokenStatus()` reuses
 `IncrementalContext` and the auto-compactor.
 
 ```php
-$agent->switchProvider('gemini', ['api_key' => $key, 'model' => 'gemini-2.5-pro']);
+$agent->switchProvider('gemini', ['api_key' => $key, 'model' => 'gemini-4-hydrogen']);
 
 $status = $agent->lastHandoffTokenStatus();
 // [
 //     'tokens' => 41203,
 //     'window' => 1_000_000,
 //     'fits'   => true,
-//     'model'  => 'gemini-2.5-pro',
+//     'model'  => 'gemini-4-hydrogen',
 // ]
 
 if (! $status['fits']) {
@@ -7832,12 +7837,9 @@ DeepSeek V4 (announced 2026-04-24) is the first provider in the SDK that ships *
 | Model id | Total params | Active params | Context | Pricing input/output |
 |---|---|---|---|---|
 | `deepseek-v4-pro`   | 1.6T (MoE) | 49B  | 1 M | $0.66 / $1.98 per 1M (off-peak base) |
-| `deepseek-flash`    |  (V4.1) | (V4.1) | 1 M | $0.15 / $0.60 per 1M (off-peak base) |
-| `deepseek-v4-flash` |  284B (MoE)| 13B  | 1 M | RETIRED 2026-09-10 → routes to `deepseek-flash` |
-| `deepseek-chat`     | (V3) | (V3) | (V3) | DEPRECATED — retired 2026-07-24 → routes to `deepseek-flash` |
-| `deepseek-reasoner` | (R1) | (R1) | (R1) | DEPRECATED — retires 2026-07-24 → recommend `deepseek-v4-pro` |
+| `deepseek-flash`    |  (V4.1) | (V4.1) | 1 M | $0.15 / $0.60 per 1M (off-peak base; provider default) |
 
-V4 ships a single-model **thinking / non-thinking toggle**: same model id, the `thinking: {type: enabled}` field flips the reasoning channel on. V3's `deepseek-chat` (always non-thinking) and R1's `deepseek-reasoner` (always thinking) collapse into V4's two tiers.
+V4 ships a single-model **thinking / non-thinking toggle**: same model id, the `thinking: {type: enabled}` field flips the reasoning channel on.
 
 ### OpenAI-wire (default)
 
@@ -7857,7 +7859,7 @@ $result = $agent->run('hard reasoning prompt', [
 ]);
 ```
 
-`SupportsThinking::thinkingRequestFragment()` returns `['thinking' => ['type' => 'enabled']]`. V4 controls the budget server-side by tier (V4-Pro thinks more aggressively than V4-Flash); the advisory `$budgetTokens` is currently ignored. If DeepSeek adds a budget knob later, the fragment shape is forward-compatible.
+`SupportsThinking::thinkingRequestFragment()` returns `['thinking' => ['type' => 'enabled']]`. V4 controls the budget server-side by tier (V4-Pro thinks more aggressively than V4.1 Flash); the advisory `$budgetTokens` is currently ignored. If DeepSeek adds a budget knob later, the fragment shape is forward-compatible.
 
 ### Anthropic-wire (no DeepSeekProvider needed)
 
@@ -7874,7 +7876,7 @@ $agent = new Agent([
 
 ### Reasoning channel — surfaced for every OpenAI-compat reasoner
 
-The shared `ChatCompletionsProvider::parseSSEStream()` now accumulates `delta.reasoning_content` on a separate buffer and emits it as a leading `ContentBlock::thinking()` block at end-of-stream. This is **not** DeepSeek-specific — it benefits any OpenAI-compat backend that streams its reasoning chain on that channel: V4-thinking, R1, Kimi-thinking, Qwen-reasoning, OpenAI's o-series via Chat Completions, future reasoners that adopt the convention.
+The shared `ChatCompletionsProvider::parseSSEStream()` now accumulates `delta.reasoning_content` on a separate buffer and emits it as a leading `ContentBlock::thinking()` block at end-of-stream. This is **not** DeepSeek-specific — it benefits any OpenAI-compat backend that streams its reasoning chain on that channel: V4-thinking, R1, Kimi-thinking, Qwen-reasoning, future reasoners that adopt the convention.
 
 ```php
 $result = $agent->run('hard reasoning prompt', ['thinking' => true]);
@@ -7893,26 +7895,26 @@ Streaming handlers' `onText` callback continues to fire only for the user-facing
 
 ### Deprecation lane
 
-`models.json` schema gains optional `deprecated_until` (ISO `YYYY-MM-DD`) and `replaced_by` (canonical id) fields on model rows. `deepseek-chat` and `deepseek-reasoner` are flagged with `deprecated_until: 2026-07-24` per DeepSeek's announcement.
+`models.json` schema gains optional `deprecated_until` (ISO `YYYY-MM-DD`) and `replaced_by` (canonical id) fields on model rows. No row in the bundled catalog carries them today — retired models are deleted from the catalog instead — but a custom catalog (`SUPERAGENT_MODELS_FILE`) can flag any id.
 
 `ModelResolver::resolve()` emits a one-shot `error_log` warning per `(model, process)` pair when a deprecated id is encountered:
 
 ```
-[SuperAgent] model 'deepseek-chat' is deprecated: retires 2026-07-24
-(N days left) — switch to 'deepseek-flash'.
+[SuperAgent] model 'my-old-model' is deprecated: retires 2027-01-31
+(N days left) — switch to 'my-new-model'.
 Set SUPERAGENT_SUPPRESS_DEPRECATION=1 to silence.
 ```
 
-The same mechanism covers any future provider retirement — add `deprecated_until` + `replaced_by` to the catalog row, no per-vendor code.
+The same mechanism covers any provider retirement — add `deprecated_until` + `replaced_by` to the catalog row, no per-vendor code.
 
 ```php
 use SuperAgent\Providers\ModelCatalog;
 
-$info = ModelCatalog::deprecation('deepseek-chat');
+$info = ModelCatalog::deprecation('my-old-model');
 // [
-//     'deprecated_until' => '2026-07-24',
-//     'replaced_by'      => 'deepseek-flash',
-//     'days_left'        => 84,           // negative once the window has lapsed
+//     'deprecated_until' => '2027-01-31',
+//     'replaced_by'      => 'my-new-model',
+//     'days_left'        => 48,           // negative once the window has lapsed
 // ]
 ```
 
@@ -7927,14 +7929,14 @@ A latent bug across **every OpenAI-compat backend with caching** was overcountin
 Fixed in v0.9.6: the parser now subtracts the cached count from `prompt_tokens` before storing it as `inputTokens`, so the existing cost arithmetic produces the correct number. `Usage::totalTokens()` keeps adding the fields back, so any callers tracking total token counts elsewhere are unchanged.
 
 ```php
-// 800 cache hits + 200 fresh tokens, V4-Flash @ $0.14/M input:
+// 800 cache hits + 200 fresh tokens, V4.1 Flash @ $0.15/M input, $0.003/M cache hit:
 $usage = new Usage(
     inputTokens: 200,                 // 200 fresh
     outputTokens: 50,
     cacheReadInputTokens: 800,        // 800 cached
 );
-$cost = CostCalculator::calculate('deepseek-v4-flash', $usage);
-// 200 * 0.14/1M  +  800 * 0.014/1M  +  50 * 0.55/1M  ≈  $0.0000667
+$cost = CostCalculator::calculate('deepseek-flash', $usage);
+// 200 * 0.15/1M  +  800 * 0.003/1M  +  50 * 0.60/1M  ≈  $0.0000624
 //
 // Pre-fix this would have read inputTokens=1000 and overcharged by ~10×
 // on the cached slice.
@@ -7962,7 +7964,7 @@ Treat it as opt-in for code-completion workloads; the `default` region is the ri
 - **Adding a `deepseek` registry key without a custom encoder.** V4's OpenAI wire is byte-identical to OpenAI's Chat Completions wire — no new `WireFamily` case, no new encoder. The `OpenAIChat` family already covers `openai`, `kimi`, `glm`, `minimax`, `qwen`, `openrouter`, `lmstudio`, and now `deepseek`. The Anthropic-wire route uses `AnthropicProvider` directly with a `base_url` override and lands on the `Anthropic` `WireFamily` — also no new code.
 - **The reasoning_content plumbing was due regardless.** Qwen's `qwen-reasoning` and Kimi's thinking-tuned variants have always emitted `delta.reasoning_content`; the SDK was silently dropping it. Surfacing it generically in `ChatCompletionsProvider::parseSSEStream()` means every existing OpenAI-compat subclass gains the capability without overrides — DeepSeek is the trigger, but Kimi-thinking and Qwen-reasoning users get the channel for free in 0.9.6.
 - **Forward-compat with budget knobs.** If DeepSeek (or another vendor) later exposes a `budget_tokens` field on V4-thinking, `DeepSeekProvider::thinkingRequestFragment(int $budgetTokens)` already receives the budget — the body fragment gains a `budget_tokens` key, no caller changes.
-- **Catalog deprecation is general.** `ModelCatalog::deprecation()` and the `ModelResolver` warning hook work for any provider — add `deprecated_until` + `replaced_by` to the catalog row when a vendor announces a retirement, and the warning fires with the deadline. The same mechanism will cover Anthropic's eventual Claude-3 retirement, OpenAI's `gpt-3.5-turbo` end-of-life, and any other deadline that lands.
+- **Catalog deprecation is general.** `ModelCatalog::deprecation()` and the `ModelResolver` warning hook work for any provider — add `deprecated_until` + `replaced_by` to the catalog row when a vendor announces a retirement, and the warning fires with the deadline.
 
 ## 54. Companion tools — jcode wave (v0.9.7)
 
@@ -8661,7 +8663,7 @@ The host package ships matching pieces in lockstep. Five additions:
 //
 // And per-model:
 //   deepseek-v4-pro     8910 runs   $24.10   (hit rate 81%)
-//   deepseek-v4-flash    220 runs   $ 0.45   (hit rate 12%)  <- cold cache, look into it
+//   deepseek-flash       220 runs   $ 0.45   (hit rate 12%)  <- cold cache, look into it
 ```
 
 ### `Runner\ApprovalGate` — three-tier execution gate
@@ -8913,11 +8915,11 @@ Five-band enum. Thresholds align with `SmartContext\TaskComplexity` so a "comple
 
 | Band | Score | Default model | Auto-gate? |
 |---|---|---|---|
-| TRIVIAL | `< 0.25` | `anthropic / claude-haiku-4-5-20251001` | no |
+| TRIVIAL | `< 0.25` | `anthropic / claude-haiku-5-5` | no |
 | EASY | `0.25–0.45` | `deepseek / deepseek-flash` | no |
-| MODERATE | `0.45–0.70` | `anthropic / claude-sonnet-4-6` | no |
+| MODERATE | `0.45–0.70` | `anthropic / claude-sonnet-5-5` | no |
 | HARD | `0.70–0.85` | `deepseek / deepseek-v4-pro` | **yes** |
-| EXPERT | `>= 0.85` | `anthropic / claude-opus-4-7` | **yes** |
+| EXPERT | `>= 0.85` | `anthropic / claude-fable-5-2` | **yes** |
 
 ### `ModelTierMap` — cross-vendor tier map
 
@@ -8928,7 +8930,7 @@ use SuperAgent\Squad\{ModelTierMap, DifficultyClass};
 $map = new ModelTierMap();
 
 // Override individual bands; missing bands fall back to defaults.
-$map = $map->with(DifficultyClass::EXPERT, 'openai', 'gpt-5-pro');
+$map = $map->with(DifficultyClass::EXPERT, 'openai', 'gpt-6.3-astra');
 
 // Or derive from your eval catalog (chooses best model per dim).
 use SuperAgent\Evals\ScoreCatalog;
@@ -9201,7 +9203,7 @@ description: |
 
 tier_map:                              # optional: override default ModelTierMap
   hard:   {provider: anthropic, model: claude-opus-4-7}
-  expert: {provider: openai,    model: gpt-5.1-codex}
+  expert: {provider: openai,    model: gpt-6.3-astra}
 
 steps:
   - name: write                        # required, kebab-case, unique within file
@@ -9285,7 +9287,7 @@ $plan = new SquadPlan(
     ],
     tierMap: [
         'hard'   => ['provider' => 'anthropic', 'model' => 'claude-opus-4-7'],
-        'expert' => ['provider' => 'openai',    'model' => 'gpt-5.1-codex'],
+        'expert' => ['provider' => 'openai',    'model' => 'gpt-6.3-astra'],
     ],
     loops: [
         new ReviewerLoopBinding('write', 'review', 'review.feedback', maxRetries: 3),
@@ -9558,21 +9560,24 @@ The Gemini 3.x family lands with three wire-level features that the SDK now hand
 
 ### Model catalog
 
-Three first-class entries plus the four gemini-cli preview SKUs:
+Current Gemini lineup in the bundled catalog (prices per million tokens, ≤200K prompt):
 
-| Catalog id                          | Family       | Input $/M | Output $/M | Aliases                            |
-|-------------------------------------|--------------|-----------:|------------:|------------------------------------|
-| `gemini-3.5-pro`                    | gemini-pro   |       2.00 |       15.00 | gemini-pro, gemini-3.5, gemini, gemini-3 |
-| `gemini-3.5-flash`                  | gemini-flash |       0.40 |        3.00 | —                                  |
-| `gemini-3.5-flash-lite`             | gemini-flash |       0.10 |        0.80 | —                                  |
-| `gemini-3-pro-preview`              | gemini-pro   |       2.00 |       15.00 | —                                  |
-| `gemini-3.1-pro-preview`            | gemini-pro   |       2.00 |       15.00 | —                                  |
-| `gemini-3-flash-preview`            | gemini-flash |       0.40 |        3.00 | —                                  |
-| `gemini-3.1-flash-lite-preview`     | gemini-flash |       0.10 |        0.80 | —                                  |
+| Catalog id                          | Family            | Input $/M | Output $/M | Aliases                                       |
+|-------------------------------------|-------------------|-----------:|------------:|-----------------------------------------------|
+| `gemini-4-carbon`                   | gemini-4          |       4.00 |       20.00 | carbon                                        |
+| `gemini-4-neon`                     | gemini-4          |       3.00 |       15.00 | neon                                          |
+| `gemini-4-hydrogen`                 | gemini-4          |       1.50 |        7.50 | gemini, gemini-4, hydrogen                    |
+| `gemini-3.8-flash`                  | gemini-flash      |       0.75 |        3.75 | gemini-3.8, gemini-flash-latest               |
+| `gemini-3.6-flash`                  | gemini-flash      |       0.75 |        3.75 | gemini-3.6                                    |
+| `gemini-3.5-flash-lite`             | gemini-flash-lite |       0.30 |        2.50 | gemini-flash-lite                             |
+| `gemini-3.1-pro-preview`            | gemini-pro        |       2.00 |       12.00 | gemini-pro                                    |
+| `gemini-3.1-flash-lite`             | gemini-flash      |       0.25 |        1.50 | —                                             |
+| `gemini-3-flash-preview`            | gemini-flash      |       0.40 |        3.00 | —                                             |
+| `gemini-2.5-flash-lite`             | gemini-flash      |      0.075 |        0.30 | —                                             |
 
-`ModelResolver::resolveAlias('gemini')` now returns `gemini-3.5-pro` — bump for any host that was banking on `gemini` → `gemini-2.0-flash`.
+`ModelResolver::resolveAlias('gemini')` returns `gemini-4-hydrogen`, the `gemini` provider default.
 
-OpenRouter mappings are added too: `google/gemini-3.5-pro`, `google/gemini-3.5-flash`, `google/gemini-3-pro-preview`.
+OpenRouter mappings: `google/gemini-4-carbon`, `google/gemini-4-neon`, `google/gemini-4-hydrogen`, `google/gemini-3.8-flash`, `google/gemini-3.6-flash`, `google/gemini-3.5-flash-lite`, `google/gemini-3.1-pro-preview`.
 
 ### Thinking
 
@@ -9591,7 +9596,7 @@ $options['thinking'] = ThinkingConfig::enabled(16000);   // → thinkingBudget: 
 $options['thinking'] = ThinkingConfig::disabled();       // → omitted entirely
 ```
 
-`GeminiProvider::modelSupportsThinking($model)` gates the feature: gemini-3.x Pro tier and `gemini-3.5-flash` qualify, `gemini-3.5-flash-lite` and 2.5/2.0 do not.
+`GeminiProvider::modelSupportsThinking($model)` gates the feature from the catalog's `thinking` capability: every Gemini 4 and 3.x model qualifies, `gemini-2.5-flash-lite` does not.
 
 When the model emits thinking parts (`parts[].thought === true`), the SSE parser routes them to `ContentBlock::thinking($text)` separately from visible text. `usageMetadata.thoughtsTokenCount` is folded into the message's `Usage::$outputTokens` (no separate counter yet — the existing Usage shape stays stable).
 
@@ -9644,7 +9649,7 @@ Construct one per prompt (same lifecycle as `LoopDetector`):
 use SuperAgent\Guardrails\LlmLoopChecker;
 use SuperAgent\Providers\GeminiProvider;
 
-$flash = new GeminiProvider(['model' => 'gemini-3.5-flash', 'api_key' => env('GEMINI_API_KEY')]);
+$flash = new GeminiProvider(['model' => 'gemini-3.8-flash', 'api_key' => env('GEMINI_API_KEY')]);
 $checker = new LlmLoopChecker($flash);
 $turn = 0;
 foreach ($agent->stream($prompt) as $event) {
@@ -9679,7 +9684,7 @@ Network / parse failures return null (treated as inconclusive); never crashes th
 ```php
 $v->type === LoopType::LlmDetected;
 $v->metadata['confidence']        // float 0..1
-$v->metadata['classifier_model']  // 'gemini-3.5-flash' or whichever you passed
+$v->metadata['classifier_model']  // 'gemini-3.8-flash' or whichever you passed
 $v->metadata['turn']              // turn number when probe fired
 ```
 
@@ -10622,10 +10627,10 @@ The existing `reviewer_loop` is a serial, single-veto gate (one reviewer agrees 
         model: claude-sonnet-4-6
       - role: security-schneier
         provider: openai-responses
-        model: gpt-5
+        model: gpt-6.3-astra
       - role: cto-vogels
         provider: gemini
-        model: gemini-3.5-pro
+        model: gemini-4-carbon
       - role: ceo-bezos
         provider: anthropic
         model: claude-opus-4-7
@@ -10764,11 +10769,11 @@ Grok is an OpenAI-compatible provider at `https://api.x.ai/v1` (verified against
 ```php
 $agent = new SuperAgent\Agent([
     'provider' => 'grok',
-    'model'    => 'grok-4.3',   // default; xAI's recommended primary
+    'model'    => 'grok-4.7',   // default (also the `grok` alias)
 ]);
 ```
 
-Catalog (`resources/models.json`): `grok-4.3` ($1.25/$2.50, 1M ctx; `grok` alias → `grok-4.3`), the `grok-4.20-*` reasoning / non-reasoning / multi-agent SKUs, `grok-build-0.1`, `grok-4`, `grok-4-fast` (2M ctx), `grok-code-fast-1`, `grok-3`, `grok-3-mini`. `grok-3-mini` accepts a `reasoning_effort` dial (`low` / `high`); the flagship models reason natively and ignore it. Tests: `tests/Unit/Providers/GrokProviderTest.php`.
+Catalog (`resources/models.json`): `grok-4.7` (flagship and provider default, 500K ctx, $2 / $0.50 cached / $6 per M; `grok` alias → `grok-4.7`), `grok-4.6` and `grok-4.5` (previous flagships, same $2/$6), `grok-4.3` ($1.25/$2.50, 1M ctx, batch-eligible) and the `grok-4.20-*` reasoning / non-reasoning / multi-agent SKUs ($1.25/$2.50). Grok 4.7 / 4.6 take `reasoning_effort: low | medium | high | xhigh` and Grok 4.5 `low | medium | high` — reasoning is always on there, so `off` sends nothing; grok-4.3 takes `none | low | medium`; on `grok-4.20-multi-agent` the dial picks the agent count (low → 4, high → 16). Tests: `tests/Unit/Providers/GrokProviderTest.php`.
 
 > **Cursor Composer is intentionally not a provider** — Cursor exposes no official public OpenAI-compatible API for Composer (it is bundled into the IDE subscription; only community proxies bridge it). The inbound `Conversation\Encoder\CursorEncoder` wire dialect is unrelated.
 
@@ -11099,10 +11104,9 @@ It sits on the same Claude-5 adaptive-only request surface as Fable 5 / Sonnet 5
 `ModelResolver::resolve()` also gained an exact-model-id guard ahead of its fuzzy family match:
 
 ```php
-ModelResolver::resolve('opus');             // claude-opus-5   (alias → newest)
-ModelResolver::resolve('claude-opus-5');    // claude-opus-5
+ModelResolver::resolve('opus');             // claude-opus-5-5 (alias → newest; was claude-opus-5 in v1.1.10)
+ModelResolver::resolve('claude-opus-5');    // claude-opus-5   (pinned, NOT upgraded)
 ModelResolver::resolve('claude-opus-4-8');  // claude-opus-4-8 (pinned, NOT upgraded)
-ModelResolver::resolve('claude-opus-4-5');  // claude-opus-4-5 (pinned)
 ```
 
 Previously the fuzzy match (`str_contains($id, 'opus')` → family `opus` → newest) rewrote *every* explicit Opus id onto the family's newest entry — so a config pinned to `claude-opus-4-8` silently ran `claude-opus-4-20250514`. Any id known to the family registry or `ModelCatalog` is now returned unchanged; only bare aliases track releases.
@@ -11126,7 +11130,7 @@ $p->reasoningEffortFragment('off');  // → {reasoning_effort: low, thinking: {t
 $p->reasoningEffortFragment('max');  // → {reasoning_effort: max, thinking: {type: enabled}}
 
 // Qwen3.8-Max is multimodal — the HD-image flag rides along automatically:
-$agent = new Agent(['provider' => 'qwen']);   // → qwen3.8-max, vl_high_resolution_images: true
+$agent = new Agent(['provider' => 'qwen', 'model' => 'qwen3.8-max']);   // → vl_high_resolution_images: true
 ```
 
 Tests: `GrokProviderTest` (4.6 dial), `DeepSeekProviderTest` (low tier), `QwenProviderTest` (default + vision flag), `GeminiProviderTest` (default + thinking gate), `GlmProviderTest` (5.3 dial incl. the `[1m]` route). Full suite green (3362).
@@ -11151,7 +11155,7 @@ $agent->run('extract the fields', ['tool_choice' => ['type' => 'any']]);
 // → wire body carries tool_choice: {type: "auto"}
 
 // GPT-6 Astra: async tools + an effort value the model actually accepts
-$agent = new Agent(['provider' => 'openai-responses']);      // → gpt-6-astra
+$agent = new Agent(['provider' => 'openai-responses', 'model' => 'gpt-6-astra']);
 $agent->run('migrate the schema', [
     'async_tools'      => ['run_migration'],                 // → async: true on that tool
     'reasoning_effort' => 'off',                             // → reasoning.effort: low (never `none`)
@@ -11209,8 +11213,6 @@ $agent = new Agent([
 ]);
 ```
 
-**Contributor tier is opt-in by id, on purpose.** `muse-spark-1.3-contributor` is the same model at $0.10 / $0.002 / $0.20 per M — ~12× cheaper — because Meta trains future models on your prompts and completions (and caps you at 100 RPM instead of 3,000). It is in the catalog and in the `/model` picker with the trade spelled out, but the `ModelResolver` seed deliberately gives it **no alias**: `muse`, `muse-spark` and `spark` all resolve to the standard-tier `muse-spark-1.3`, so nothing routes to a training-tier model implicitly.
-
 **Also fixed here:** `ProviderRegistry::DEFAULTS` still pinned `gemini-3.7-flash`, `qwen3.8-max`, `glm-5.2` and `deepseek-v4-flash`. Those defaults are passed into the constructor, so they shadowed the `defaultModel()` bumps made in v1.1.12 for anyone going through the registry (which is the normal path). All four now match their provider.
 
 Tests: `MetaProviderTest` (18) — base URL / key resolution (`META_API_KEY` beats `MODEL_API_KEY`), `max_completion_tokens`, system→developer re-role, unsupported-param stripping through `extra_body`, the effort floor and the 1.2 `max`→`xhigh` downgrade, grounding alone and alongside function tools, cache-key/safety-identifier pass-through, registry resolution and catalog pricing. Full suite green (3393).
@@ -11256,13 +11258,13 @@ Meta rejects a request carrying `include` **and** `previous_response_id`, so ask
 
 `background: true` is refused with `FeatureNotSupportedException` rather than dropped: it cannot be combined with streaming (and this provider always streams), and the retrieve / cancel / delete endpoints it implies are not wired. A silently-ignored flag would look like a working async call that never went async.
 
-**Effort dial, corrected.** Both Meta routes now share `MuseSparkSurfaceTrait`, which also fixes a bug shipped in v1.1.13: `max` ("extended reasoning") is **Standard-tier `muse-spark-1.3` only**. v1.1.13 sent `max` for `muse-spark-1.3-contributor` too, which the backend answers with a 400 `invalid_request_error` while `xhigh` succeeds. The trait now downgrades `max` → `xhigh` for every `-contributor` id as well as 1.1 / 1.2, and still floors `off`/`none`/`disabled` at `minimal` because this family cannot stop reasoning.
+**Effort dial.** Both Meta routes now share `MuseSparkSurfaceTrait`: `max` ("extended reasoning") is a `muse-spark-1.3` tier, so the trait downgrades `max` → `xhigh` for 1.1 / 1.2, and still floors `off`/`none`/`disabled` at `minimal` because this family cannot stop reasoning.
 
 **Search grounding** works the same on both routes — `options['grounding']` appends the server-side `{"type": "web_search"}` tool alongside your function tools, billed per query.
 
 Picking a route: `meta` for one-shot calls where the OpenAI shape is convenient, `meta-responses` for anything agentic, `anthropic` + `base_url=https://api.meta.ai` for Claude-shaped clients. Same key, same models, same billing.
 
-Tests: `MetaResponsesProviderTest` (15) — endpoint and registry resolution, the effort floor and the Standard-tier-only `max`, replay forcing `store: false`, the `include` / `previous_response_id` exclusion in both directions, OpenAI-only knob stripping (incl. via `extra_body`), `response_format` → `text.format`, grounding alone and with function tools, and `background` refusal. Full suite green (3408).
+Tests: `MetaResponsesProviderTest` (15) — endpoint and registry resolution, the effort floor and the 1.3-only `max`, replay forcing `store: false`, the `include` / `previous_response_id` exclusion in both directions, OpenAI-only knob stripping (incl. via `extra_body`), `response_format` → `text.format`, grounding alone and with function tools, and `background` refusal. Full suite green (3408).
 
 ## 103. Background responses — turns detached from the connection (v1.1.15)
 
@@ -11339,3 +11341,45 @@ $this->assertSame('deepseek-v4-pro', AutoModelStrategy::PRO);
 ```
 
 The next retirement now fails the suite instead of quietly routing through a redirect. The commented `squad.tier_map` example in `config/superagent.php` and the `select()` return docblock named the same retired id and were corrected too.
+
+## 105. Model wave 2026-12 — retired models out, current lineup in, per-model rules from the catalog (v1.2.5)
+
+Every provider now targets what is actually served on 2026-12-14. Three rules governed the catalog (`resources/models.json`, `_meta.updated` 2026-12-14):
+
+- **A model with any published shutdown date is deleted** — two days out or two months out alike — and so is every id the vendor now silently redirects to another model. All `claude-3*` and Claude 4.0–4.5 snapshots (except Haiku 4.5), GPT-4 / 3.5 / o-series / GPT-5 base, Gemini 1.5–2.5 Pro/Flash and 3.7, `grok-3*` / `grok-4` / `grok-build`, `deepseek-chat` / `deepseek-reasoner` / `deepseek-v4-flash`, Kimi K2, Qwen 3.x Max/Plus, `qwen-long` (with `QwenLongFileTool`), MiniMax M2 and the Muse Spark contributor tiers are gone. Every legacy Ollama model is gone; the `ollama` block lists current tool-calling models only.
+- **Gated models are not catalogued** (Claude Mythos, `gpt-6-rosalind`, `gpt-6-cyber`).
+- **Rules a model enforces live in its `capabilities`**, and the providers read them, with a family fallback for snapshots the catalog does not know yet: `no_forced_tool_choice`, `no_sampling_params`, `no_prefill`, `thinking_always_on`, `thinking_between_tools`, `effort_levels` / `default_effort`, `thinking_levels` / `default_thinking_level`, `responses_only_tools`, `preserved_thinking`, `max_completion_tokens`, `fast_mode`, `ultrafast`, `computer_tool`, `computer_use`.
+
+New defaults: `claude-opus-5-5` (anthropic), `gpt-6.3-astra` (openai, openai-responses), `anthropic/claude-sonnet-5.5` (openrouter), `global.anthropic.claude-sonnet-5-5` (bedrock), `gemini-4-hydrogen`, `kimi-k3.1-pro`, `qwen4-max`, `glm-5.4`, `MiniMax-M4`, `grok-4.7`, `gemma4` (ollama). The openai default moves from gpt-4o ($2.50/$10) to Astra ($8/$40), the gemini default from $0.75/$3.75 to $1.50/$7.50 — pin a model if the default's price matters to you. The CHANGELOG has the full was → now table.
+
+**Pricing.** `CostCalculator` is the only price table left — the middleware, telemetry, `CostTracker` and `CostPredictor` copies now read it — and it understands **long-context tiers**: a row with `long_context: {above, input, output, cache_hit_input}` bills the *whole* request at the higher rate once the prompt (cache reads and writes included) passes `above`. Haiku 5.5 (100K), the GPT-6 line (272K), Grok (200K) and MiniMax M3 (512K) use it. Cache reads bill at the published cache price instead of a flat 10%.
+
+**Aliases.** Family aliases follow the newest model (`opus` → Opus 5.5, `fable` → Fable 5.2, `gemini` → Gemini 4 Hydrogen, `astra` → GPT-6.3 Astra), while version aliases are **pinned** (`ModelResolver::pin()`): `opus-5`, `fable-5.1`, `gpt-6.2` stay on their version.
+
+Per-provider surface:
+
+- **Anthropic / Bedrock** — `ClaudeModelRules` shapes every request. Signed and redacted thinking is kept and replayed (including across handoffs and checkpoints; unsigned reasoning from another vendor is dropped, as the API requires). `ThinkingConfig::disabled()` now does what each model allows: omitted where thinking cannot be turned off (Fable, Opus 5.5), `{type: between_tools}` on Sonnet 5.5, `{type: disabled}` at effort ≤ high on Opus 5 / Haiku 5.5. New: `betweenTools()`, `withDisplay('updates')`, `withBlockBinding('drop_block')`, `speed => 'fast'`, `computer_use` (the `computer_toolset_20260801` tool on the 5.5 generation), `StopReason::Refusal` with `metadata['stop_details']`. Forced `tool_choice`, sampling parameters and prefill are dropped where they 400. Bedrock streams tool calls (it used to drop their input) and accepts `session_token`.
+- **OpenAI** — effort is clamped to each model's dial (`none` on Astra becomes `low`, `max` on GPT-5.5 becomes `xhigh`). On models whose function tools only work through Responses, a tool call on the `openai` provider is routed there automatically (`responses_tool_fallback => false` makes it throw instead). `service_tier`, `prompt_cache_retention`, `persistent_reasoning`, the `video_read` tool, `max_completion_tokens` for the 5.x/6.x line.
+- **Gemini** — `thinkingLevel` per model (up to `xhigh` on Gemini 4) replaces `thinkingBudget`; a budget from a generic `ThinkingConfig` is mapped onto a level. Gemini 4 gets `thinkingSummaries`. Thought parts and their signatures are replayed. Sampling parameters are dropped where deprecated; output is capped at the model's `max_output` (65,536 on Gemini 4).
+- **Grok** — the effort dial per model (`xhigh` from 4.6; 4.20 multi-agent maps `low`/`high` to agent count), `safety_identifier`, `guidelines`.
+- **Meta** — Muse Wonder 1.0 and Ember 1.1; effort up to `max`; the `computer_use` tool on Wonder / Ember.
+- **DeepSeek / Qwen / Kimi / GLM / MiniMax** — a shared `ResolvesModelCapabilities` trait snaps effort to each model's levels, never sends `disabled` to an always-thinking model, strips fixed sampling parameters and replays preserved reasoning as `reasoning_content`. DeepSeek gains `builtin_tools` and `parallel_tool_calls`; GLM-5.4 sends `clear_thinking: false` and effort `max` by default (both overridable); MiniMax M4 uses `max_completion_tokens` and `service_tier`.
+- **Ollama** — catalog models use native `tools` and `think`; the implicit `:latest` tag is understood.
+
+```php
+// Sonnet 5.5: "no thinking" means skip the up-front thinking, not a 400
+$agent = new Agent(['provider' => 'anthropic', 'model' => 'claude-sonnet-5-5']);
+$agent->run('rename the variable', ['thinking' => ThinkingConfig::disabled()]);
+// → thinking: {type: "between_tools"}
+
+// GPT-6.2 Sol on Chat Completions: tool calls need Responses, so they go there
+$agent = new Agent(['provider' => 'openai', 'model' => 'gpt-6.2-sol']);
+$agent->run('look it up', ['reasoning_effort' => 'none']); // → effort low, routed to /v1/responses
+
+// Haiku 5.5 past 100K tokens: the whole request bills at the higher tier
+CostCalculator::calculate('claude-haiku-5-5', new Usage(150_000, 2_000)); // 150K × $0.50 + 2K × $2.50
+```
+
+Also fixed: Cursor rows reused Anthropic and Meta ids, so loading the catalog overwrote those models' provider and capabilities (a test now rejects duplicate ids across providers); `OllamaProvider` and `QwenNativeProvider` threw on every chat (`new AssistantMessage(content: …)`); the checkpoint serializer dropped thinking signatures.
+
+Tests: `CostCalculatorTest` (rewritten — tiers, cache rates, register overrides), `ClaudeModelRulesTest`, `BedrockProviderTest`, `OpenAIModels202612Test`, `OllamaProviderTest`, `QwenAnthropicProviderTest`, plus updated provider, resolver and catalog tests. Full suite green (3671).

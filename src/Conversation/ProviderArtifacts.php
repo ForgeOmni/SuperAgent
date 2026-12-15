@@ -38,7 +38,8 @@ use SuperAgent\Messages\ContentBlock;
  *   $message->metadata['provider_artifacts'] = [
  *       'anthropic' => [
  *           'thinking' => [
- *               ['signature' => '...', 'thinking' => '...'],
+ *               ['type' => 'thinking', 'thinking' => '...', 'signature' => '...', 'index' => 0],
+ *               ['type' => 'redacted_thinking', 'data' => '...', 'index' => 1],
  *           ],
  *           'cache_breakpoints' => [...],
  *       ],
@@ -67,22 +68,24 @@ final class ProviderArtifacts
      *
      * Used by `HandoffPolicy::dropThinking = true` so the visible
      * conversation history shrinks but the signed reasoning is still
-     * available if the agent is later switched back to Anthropic.
+     * available if the agent is later switched back to Anthropic, where
+     * AnthropicEncoder restores it (restoreAnthropicThinking()).
      */
     public static function captureAnthropicThinking(AssistantMessage $message): AssistantMessage
     {
         $thinking = [];
         $kept = [];
-        foreach ($message->content as $block) {
-            if ($block->type === 'thinking') {
-                $thinking[] = [
-                    'thinking' => $block->thinking,
-                    // The signature is not currently exposed on
-                    // ContentBlock; when AnthropicProvider's parser
-                    // starts surfacing it, this slot is where it goes.
-                    // For now we record the body so a future re-emit
-                    // is at least possible.
-                ];
+        foreach ($message->content as $index => $block) {
+            if ($block->type === 'thinking' || $block->type === 'redacted_thinking') {
+                // Everything needed to put the block back byte-for-byte:
+                // its type, signature / redacted payload and position.
+                $thinking[] = array_filter([
+                    'type' => $block->type,
+                    'thinking' => $block->type === 'thinking' ? ($block->thinking ?? '') : null,
+                    'signature' => $block->signature,
+                    'data' => $block->data,
+                    'index' => $index,
+                ], static fn ($v) => $v !== null);
                 continue;
             }
             $kept[] = $block;
@@ -100,6 +103,58 @@ final class ProviderArtifacts
             self::get($message->metadata, 'anthropic', 'thinking') ?? [],
             $thinking,
         ));
+        return $copy;
+    }
+
+    /**
+     * The inverse of captureAnthropicThinking(), used by the Anthropic
+     * encoder: when a message whose signed thinking was stashed comes back
+     * to the Anthropic wire, the blocks go back where they were. Only
+     * replayable entries (a signature, or a redacted payload) are restored;
+     * a message that still carries thinking blocks is left alone.
+     */
+    public static function restoreAnthropicThinking(AssistantMessage $message): AssistantMessage
+    {
+        $stashed = self::get($message->metadata, 'anthropic', 'thinking');
+        if (! is_array($stashed) || $stashed === []) {
+            return $message;
+        }
+        foreach ($message->content as $block) {
+            if ($block->type === 'thinking' || $block->type === 'redacted_thinking') {
+                return $message;
+            }
+        }
+
+        $restore = [];
+        foreach ($stashed as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+            $type = $entry['type'] ?? 'thinking';
+            if ($type === 'redacted_thinking' && is_string($entry['data'] ?? null) && $entry['data'] !== '') {
+                $restore[] = [(int) ($entry['index'] ?? 0), ContentBlock::redactedThinking($entry['data'])];
+            } elseif ($type === 'thinking' && is_string($entry['signature'] ?? null) && $entry['signature'] !== '') {
+                $restore[] = [
+                    (int) ($entry['index'] ?? 0),
+                    ContentBlock::thinking((string) ($entry['thinking'] ?? ''), $entry['signature']),
+                ];
+            }
+        }
+        if ($restore === []) {
+            return $message;
+        }
+
+        usort($restore, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
+        $content = array_values($message->content);
+        foreach ($restore as [$index, $block]) {
+            array_splice($content, min(max(0, $index), count($content)), 0, [$block]);
+        }
+
+        $copy = new AssistantMessage();
+        $copy->content    = $content;
+        $copy->stopReason = $message->stopReason;
+        $copy->usage      = $message->usage;
+        $copy->metadata   = $message->metadata;
         return $copy;
     }
 

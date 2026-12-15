@@ -148,7 +148,7 @@ class ModelRefresh202609Test extends TestCase
         $this->assertSame(['input' => 2.0, 'output' => 10.0], $this->priceOf('claude-sonnet-5'));
         $this->assertSame(['input' => 10.0, 'output' => 50.0], $this->priceOf('claude-fable-5-1'));
         $this->assertSame(['input' => 10.0, 'output' => 50.0], $this->priceOf('gpt-6-astra'));
-        $this->assertSame(['input' => 4.0, 'output' => 20.0], $this->priceOf('gpt-5.6-sol'));
+        $this->assertSame(['input' => 5.0, 'output' => 30.0], $this->priceOf('gpt-5.6-sol'));
         $this->assertSame(['input' => 0.2, 'output' => 1.2], $this->priceOf('gpt-5.6-luna'));
     }
 

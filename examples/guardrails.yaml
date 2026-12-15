@@ -74,7 +74,7 @@ groups:
           session: { budget_pct: { gt: 80 } }
         action: downgrade_model
         params:
-          target_model: "claude-haiku-4-5-20251001"
+          target_model: "claude-haiku-5-5"
         message: "Switching to Haiku to conserve budget"
 
   # ── Rate Limiting ──────────────────────────────────────────────────

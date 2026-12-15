@@ -27,6 +27,15 @@ class ContentBlock
          * @var array<string, mixed>|null
          */
         public readonly ?array $meta = null,
+        /**
+         * Anthropic's signature on a `thinking` block. Opaque; it has to
+         * come back byte-for-byte on the next request or the block is
+         * rejected (and on the Claude 5.5 generation, thinking blocks are
+         * bound to the conversation that produced them).
+         */
+        public readonly ?string $signature = null,
+        /** The encrypted payload of an Anthropic `redacted_thinking` block. */
+        public readonly ?string $data = null,
     ) {
     }
 
@@ -45,9 +54,20 @@ class ContentBlock
         return new static(type: 'tool_result', toolUseId: $toolUseId, content: $content, isError: $isError);
     }
 
-    public static function thinking(string $thinking): static
+    /**
+     * A thinking block. `$signature` is Anthropic's signature over it; with
+     * `display: omitted` (the default on current Claude models) the text is
+     * empty and the signature is the whole point of keeping the block.
+     */
+    public static function thinking(string $thinking, ?string $signature = null): static
     {
-        return new static(type: 'thinking', thinking: $thinking);
+        return new static(type: 'thinking', thinking: $thinking, signature: $signature);
+    }
+
+    /** An Anthropic `redacted_thinking` block, carried verbatim. */
+    public static function redactedThinking(string $data): static
+    {
+        return new static(type: 'redacted_thinking', data: $data);
     }
 
     /** One entry of the carried provider detail, or $default when absent. */
@@ -73,6 +93,8 @@ class ContentBlock
             isError: $this->isError,
             thinking: $this->thinking,
             meta: array_merge($this->meta ?? [], $meta),
+            signature: $this->signature,
+            data: $this->data,
         );
     }
 
@@ -102,9 +124,19 @@ class ContentBlock
                 'content' => $this->content,
                 'is_error' => $this->isError ?: null,
             ], fn ($v) => $v !== null),
-            'thinking' => [
-                'type' => 'thinking',
-                'thinking' => $this->thinking,
+            'thinking' => $this->signature !== null
+                ? [
+                    'type' => 'thinking',
+                    'thinking' => $this->thinking ?? '',
+                    'signature' => $this->signature,
+                ]
+                : [
+                    'type' => 'thinking',
+                    'thinking' => $this->thinking,
+                ],
+            'redacted_thinking' => [
+                'type' => 'redacted_thinking',
+                'data' => $this->data ?? '',
             ],
             default => ['type' => $this->type],
         };

@@ -56,7 +56,7 @@ class AutoCompactor
         ?ContextManager $contextManager = null,
         ?StreamEventEmitter $emitter = null,
         bool $enabled = true,
-        string $model = 'claude-sonnet-4-6',
+        string $model = 'claude-sonnet-5-5',
         int $preserveRecentResults = 5,
         int $truncateLength = 200,
         int $maxFailures = 3,
@@ -80,7 +80,7 @@ class AutoCompactor
      * @param array $overrides  Keys: enabled, preserve_recent_results, truncate_length, max_failures
      */
     public static function fromConfig(
-        string $model = 'claude-sonnet-4-6',
+        string $model = 'claude-sonnet-5-5',
         ?ContextManager $contextManager = null,
         ?StreamEventEmitter $emitter = null,
         array $overrides = [],
@@ -282,16 +282,18 @@ class AutoCompactor
             return 1_000_000;
         }
 
-        // Normalise: strip date suffixes for matching (e.g. claude-sonnet-4-6-20250514 → claude-sonnet-4-6)
+        // Normalise: strip date suffixes for matching (e.g. claude-haiku-4-5-20251001 → claude-haiku-4-5)
         $base = preg_replace('/-\d{8}$/', '', $model);
 
-        return match (true) {
-            in_array($base, ['claude-opus-4-6', 'claude-sonnet-4-6'], true) => 200_000,
-            $base === 'claude-haiku-4-5' => 200_000,
-            str_starts_with($base, 'gpt-4o') => 128_000,
-            str_starts_with($base, 'gpt-4.5') => 128_000,
-            default => 200_000,
-        };
+        // The catalog knows the window of every current model.
+        $fromCatalog = \SuperAgent\Providers\ModelCatalog::capabilitiesFor($model)['max_context']
+            ?? \SuperAgent\Providers\ModelCatalog::capabilitiesFor((string) $base)['max_context']
+            ?? null;
+        if (is_int($fromCatalog) && $fromCatalog > 0) {
+            return $fromCatalog;
+        }
+
+        return 200_000;
     }
 
     public function getTotalTokensSaved(): int

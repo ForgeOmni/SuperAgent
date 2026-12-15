@@ -60,4 +60,11 @@ class LMStudioProviderTest extends TestCase
         $cfg = (new \ReflectionClass($client))->getProperty('config');
         return (array) $cfg->getValue($client)['headers'];
     }
+
+    public function test_default_model_is_a_current_overridable_placeholder(): void
+    {
+        $p = new \SuperAgent\Providers\LMStudioProvider([]);
+        $this->assertSame(\SuperAgent\Providers\LMStudioProvider::DEFAULT_MODEL, $p->getModel());
+        $this->assertSame('my/loaded-model', (new \SuperAgent\Providers\LMStudioProvider(['model' => 'my/loaded-model']))->getModel());
+    }
 }

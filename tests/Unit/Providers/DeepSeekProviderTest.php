@@ -294,17 +294,51 @@ class DeepSeekProviderTest extends TestCase
         $this->assertArrayNotHasKey('reasoning_content', $assistantWire);
     }
 
-    public function test_requires_reasoning_content_recognises_v4_and_reasoners(): void
+    public function test_requires_reasoning_content_recognises_current_models(): void
     {
         $this->assertTrue(DeepSeekProvider::requiresReasoningContent('deepseek-v4-pro'));
-        $this->assertTrue(DeepSeekProvider::requiresReasoningContent('deepseek-v4-flash'));
-        $this->assertTrue(DeepSeekProvider::requiresReasoningContent('deepseek-v3.2'));
-        $this->assertTrue(DeepSeekProvider::requiresReasoningContent('deepseek-reasoner'));
-        $this->assertTrue(DeepSeekProvider::requiresReasoningContent('deepseek-r1'));
-        $this->assertTrue(DeepSeekProvider::requiresReasoningContent('deepseek-r1-distill-llama-8b'));
-        $this->assertTrue(DeepSeekProvider::requiresReasoningContent('something-thinking'));
-        $this->assertFalse(DeepSeekProvider::requiresReasoningContent('deepseek-chat'));
-        $this->assertFalse(DeepSeekProvider::requiresReasoningContent('deepseek-v3'));
+        $this->assertTrue(DeepSeekProvider::requiresReasoningContent('deepseek-flash'));
+        // Relay-prefixed ids fall back to the id.
+        $this->assertTrue(DeepSeekProvider::requiresReasoningContent('deepseek/deepseek-v4-pro'));
+        $this->assertTrue(DeepSeekProvider::requiresReasoningContent('deepseek-ai/DeepSeek-V4-Pro'));
+        $this->assertFalse(DeepSeekProvider::requiresReasoningContent('some-other-model'));
+    }
+
+    public function test_thinking_false_selects_non_thinking_mode(): void
+    {
+        $p = new DeepSeekProvider(['api_key' => 'k']);
+        $assistant = new AssistantMessage();
+        $assistant->content = [ContentBlock::toolUse('call-9', 'shell', ['cmd' => 'ls'])];
+        $body = $this->buildBody($p, [$assistant], [], null, ['thinking' => false]);
+        $this->assertSame(['type' => 'disabled'], $body['thinking']);
+        $this->assertArrayNotHasKey('reasoning_content', $body['messages'][0]);
+    }
+
+    public function test_builtin_tools_are_appended_to_tools(): void
+    {
+        $p = new DeepSeekProvider(['api_key' => 'k']);
+        $body = $this->buildBody($p, [new UserMessage('news?')], [], null, [
+            'builtin_tools' => ['deepseek_web_search', ['type' => 'deepseek_read_url'], '', 42],
+        ]);
+        $this->assertSame(
+            [['type' => 'deepseek_web_search'], ['type' => 'deepseek_read_url']],
+            $body['tools'],
+        );
+        $plain = $this->buildBody($p, [new UserMessage('hi')], [], null, []);
+        $this->assertArrayNotHasKey('tools', $plain);
+    }
+
+    public function test_parallel_tool_calls_passes_through_with_tools(): void
+    {
+        $p = new DeepSeekProvider(['api_key' => 'k']);
+        $body = $this->buildBody($p, [new UserMessage('hi')], [], null, [
+            'builtin_tools' => ['deepseek_web_search'],
+            'parallel_tool_calls' => true,
+        ]);
+        $this->assertTrue($body['parallel_tool_calls']);
+
+        $noTools = $this->buildBody($p, [new UserMessage('hi')], [], null, ['parallel_tool_calls' => true]);
+        $this->assertArrayNotHasKey('parallel_tool_calls', $noTools);
     }
 
     // ── Reasoning effort ─────────────────────────────────────────
@@ -334,6 +368,8 @@ class DeepSeekProviderTest extends TestCase
         $this->assertSame('low', $frag['reasoning_effort']);
         $this->assertSame(['type' => 'enabled'], $frag['thinking']);
         $this->assertSame('high', $p->reasoningEffortFragment('medium')['reasoning_effort']);
+        $this->assertSame('low', $p->reasoningEffortFragment('minimal')['reasoning_effort']);
+        $this->assertSame('max', $p->reasoningEffortFragment('xhigh')['reasoning_effort']);
     }
 
     public function test_reasoning_effort_high_emits_thinking_enabled(): void

@@ -51,9 +51,9 @@ class ModelTier
     public static function anthropicTiers(): array
     {
         return [
-            new self('opus', 'claude-opus-4-20250514', 15.0, 75.0, 30),
-            new self('sonnet', 'claude-sonnet-4-20250514', 3.0, 15.0, 20),
-            new self('haiku', 'claude-haiku-4-5-20251001', 0.80, 4.0, 10),
+            new self('opus', 'claude-opus-5-5', 4.0, 20.0, 30),
+            new self('sonnet', 'claude-sonnet-5-5', 2.0, 10.0, 20),
+            new self('haiku', 'claude-haiku-5-5', 0.10, 0.50, 10),
         ];
     }
 
@@ -65,9 +65,9 @@ class ModelTier
     public static function openaiTiers(): array
     {
         return [
-            new self('gpt4o', 'gpt-4o', 2.50, 10.0, 30),
-            new self('gpt4o-mini', 'gpt-4o-mini', 0.15, 0.60, 20),
-            new self('gpt35', 'gpt-3.5-turbo', 0.50, 1.50, 10),
+            new self('astra', 'gpt-6.3-astra', 8.0, 40.0, 30),
+            new self('sol', 'gpt-6.2-sol', 2.0, 10.0, 20),
+            new self('luna', 'gpt-6-luna', 0.10, 0.50, 10),
         ];
     }
 }

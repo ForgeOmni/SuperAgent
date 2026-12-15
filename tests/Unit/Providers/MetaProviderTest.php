@@ -139,13 +139,54 @@ class MetaProviderTest extends TestCase
 
     public function test_max_downgrades_to_xhigh_on_models_without_the_top_tier(): void
     {
-        // `max` ("extended reasoning") is Standard-tier 1.3 only — the
-        // contributor build returns 400 invalid_request_error for it while
-        // xhigh succeeds.
-        foreach (['muse-spark-1.3-contributor', 'muse-spark-1.2-contributor', 'muse-spark-1.2', 'muse-spark-1.1'] as $id) {
+        // `max` ("extended reasoning") is not available on Spark 1.2 / 1.1.
+        foreach (['muse-spark-1.2', 'muse-spark-1.1'] as $id) {
             $p = new MetaProvider(['api_key' => 'k', 'model' => $id]);
             $this->assertSame(['reasoning_effort' => 'xhigh'], $p->reasoningEffortFragment('max'), $id);
         }
+    }
+
+    public function test_wonder_and_ember_take_the_full_dial_and_default_to_max(): void
+    {
+        foreach (['muse-wonder-1.0', 'muse-ember-1.1', 'muse-ember-1.0'] as $id) {
+            $p = new MetaProvider(['api_key' => 'k', 'model' => $id]);
+            $this->assertSame(['reasoning_effort' => 'max'], $p->reasoningEffortFragment('max'), $id);
+            $this->assertSame(['reasoning_effort' => 'minimal'], $p->reasoningEffortFragment('none'), $id);
+            $this->assertSame(['reasoning_effort' => 'max'], $p->reasoningEffortFragment(''), $id);
+        }
+
+        // Every Spark version defaults to high.
+        foreach (['muse-spark-1.3', 'muse-spark-1.2'] as $id) {
+            $p = new MetaProvider(['api_key' => 'k', 'model' => $id]);
+            $this->assertSame(['reasoning_effort' => 'high'], $p->reasoningEffortFragment(''), $id);
+        }
+    }
+
+    public function test_effort_follows_the_per_call_model(): void
+    {
+        $body = $this->body(new MetaProvider(['api_key' => 'k']), [
+            'model' => 'muse-spark-1.2',
+            'reasoning_effort' => 'max',
+        ]);
+        $this->assertSame('xhigh', $body['reasoning_effort']);
+    }
+
+    public function test_computer_use_tool_on_wonder_and_ember_only(): void
+    {
+        $body = $this->body(new MetaProvider(['api_key' => 'k', 'model' => 'muse-ember-1.1']), ['computer_use' => true]);
+        $this->assertContains(['type' => 'computer_use'], $body['tools']);
+        $this->assertSame('auto', $body['tool_choice']);
+
+        $custom = $this->body(new MetaProvider(['api_key' => 'k', 'model' => 'muse-wonder-1.0']), [
+            'computer_use' => ['display_width' => 1280, 'display_height' => 800],
+        ]);
+        $this->assertContains(
+            ['type' => 'computer_use', 'display_width' => 1280, 'display_height' => 800],
+            $custom['tools'],
+        );
+
+        $spark = $this->body(new MetaProvider(['api_key' => 'k']), ['computer_use' => true]);
+        $this->assertArrayNotHasKey('tools', $spark);
     }
 
     public function test_reasoning_effort_option_lands_in_the_body(): void
@@ -203,17 +244,19 @@ class MetaProviderTest extends TestCase
         $this->assertSame('muse-spark-1.3', $p->getModel());
     }
 
-    public function test_catalog_carries_the_muse_spark_lineup(): void
+    public function test_catalog_carries_the_muse_lineup(): void
     {
         $standard = ModelCatalog::pricing('muse-spark-1.3');
         $this->assertNotNull($standard);
         $this->assertSame(1.25, (float) $standard['input']);
         $this->assertSame(4.25, (float) $standard['output']);
 
-        $contributor = ModelCatalog::pricing('muse-spark-1.3-contributor');
-        $this->assertNotNull($contributor);
-        $this->assertSame(0.10, (float) $contributor['input']);
-        $this->assertSame(0.20, (float) $contributor['output']);
+        $this->assertNotNull(ModelCatalog::pricing('muse-wonder-1.0'));
+        $this->assertNotNull(ModelCatalog::pricing('muse-ember-1.1'));
+
+        // Contributor-tier ids are removed by Meta on 2026-12-16.
+        $this->assertNull(ModelCatalog::pricing('muse-spark-1.3-contributor'));
+        $this->assertNull(ModelCatalog::pricing('muse-spark-1.2-contributor'));
     }
 
     // ---------------- helpers ----------------

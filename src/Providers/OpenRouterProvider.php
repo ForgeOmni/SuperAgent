@@ -15,7 +15,8 @@ namespace SuperAgent\Providers;
  *
  *   - Default base URL `https://openrouter.ai`, completions path
  *     `api/v1/chat/completions` (note: leading `api/`, not `v1/`).
- *   - Default model `anthropic/claude-3-5-sonnet`.
+ *   - Default model `anthropic/claude-sonnet-5.5` (OpenRouter's canonical
+ *     Anthropic slugs use dots: `anthropic/claude-opus-4.8`).
  *   - `HTTP-Referer` + `X-Title` headers surfaced via `extraHeaders()`.
  *   - Native routing fields (`provider_order`, `provider_preferences`,
  *     `transforms`) added through `customizeRequestBody()`.
@@ -45,7 +46,7 @@ class OpenRouterProvider extends ChatCompletionsProvider
 
     protected function defaultModel(): string
     {
-        return 'anthropic/claude-3-5-sonnet';
+        return 'anthropic/claude-sonnet-5.5';
     }
 
     /**
@@ -106,29 +107,35 @@ class OpenRouterProvider extends ChatCompletionsProvider
     }
 
     /**
-     * Legacy hard-coded list. The authoritative model catalog lives in
-     * `resources/models.json`; this list is a hint for callers that want
-     * a quick "what does OpenRouter expose" answer without hitting the
-     * network. Use `getAvailableModels()` for the live list.
+     * OpenRouter slugs from `resources/models.json` (the authoritative
+     * catalog) — a quick "what does OpenRouter expose" answer without
+     * hitting the network. Use `getAvailableModels()` for the live list.
+     * The fallback list only matters when the catalog can't be loaded.
      *
      * @return array<int, string>
      */
     public function getSupportedModels(): array
     {
+        try {
+            $ids = array_values(array_filter(array_map(
+                static fn ($m) => is_array($m) ? ($m['id'] ?? null) : null,
+                ModelCatalog::modelsFor('openrouter'),
+            ), 'is_string'));
+            if ($ids !== []) {
+                return $ids;
+            }
+        } catch (\Throwable) {
+            // fall through
+        }
         return [
-            'anthropic/claude-3-5-sonnet',
-            'anthropic/claude-3-opus',
-            'anthropic/claude-3-sonnet',
-            'anthropic/claude-3-haiku',
-            'openai/gpt-4o',
-            'openai/gpt-4-turbo',
-            'openai/gpt-3.5-turbo',
-            'google/gemini-pro',
-            'google/gemini-pro-1.5',
-            'meta-llama/llama-3-70b-instruct',
-            'meta-llama/llama-3-8b-instruct',
-            'mistralai/mistral-large',
-            'mistralai/mixtral-8x7b-instruct',
+            'anthropic/claude-opus-5.5',
+            'anthropic/claude-sonnet-5.5',
+            'anthropic/claude-haiku-5.5',
+            'openai/gpt-6.3-astra',
+            'openai/gpt-6.2-sol',
+            'openai/gpt-6-luna',
+            'google/gemini-4-carbon',
+            'x-ai/grok-4.7',
         ];
     }
 

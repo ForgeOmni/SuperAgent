@@ -57,13 +57,13 @@ class Phase5ContextTest extends TestCase
     {
         $estimator = new TokenEstimator();
         
-        $this->assertEquals(200_000, $estimator->getContextWindow('claude-3-opus'));
-        $this->assertEquals(8_192, $estimator->getContextWindow('gpt-4'));
-        $this->assertEquals(128_000, $estimator->getContextWindow('gpt-4-turbo'));
+        $this->assertEquals(200_000, $estimator->getContextWindow('claude-haiku-4-5-20251001'));
+        $this->assertEquals(1_000_000, $estimator->getContextWindow('claude-opus-5-5'));
+        $this->assertEquals(1_050_000, $estimator->getContextWindow('gpt-6.3-astra'));
         $this->assertEquals(200_000, $estimator->getContextWindow('unknown-model')); // default
         
         // Test effective context window (with output buffer)
-        $effective = $estimator->getEffectiveContextWindow('claude-3-opus');
+        $effective = $estimator->getEffectiveContextWindow('claude-haiku-4-5-20251001');
         $this->assertLessThan(200_000, $effective);
     }
     
@@ -71,7 +71,7 @@ class Phase5ContextTest extends TestCase
     {
         $estimator = new TokenEstimator();
         
-        $threshold = $estimator->getAutoCompactThreshold('claude-3-opus');
+        $threshold = $estimator->getAutoCompactThreshold('claude-haiku-4-5-20251001');
         $this->assertGreaterThan(100_000, $threshold);
         $this->assertLessThan(200_000, $threshold);
         
@@ -307,9 +307,9 @@ class Phase5ContextTest extends TestCase
             $manager->addMessage(Message::assistant("Response $i"));
         }
         
-        $this->assertTrue($manager->shouldAutoCompact('claude-3-opus'));
+        $this->assertTrue($manager->shouldAutoCompact('claude-haiku-4-5-20251001'));
         
-        $result = $manager->autoCompact('claude-3-opus');
+        $result = $manager->autoCompact('claude-haiku-4-5-20251001');
         $this->assertTrue($result);
         
         // Check that messages were compressed

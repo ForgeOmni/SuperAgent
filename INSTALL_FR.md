@@ -243,7 +243,7 @@ Sélectionnez le provider dédié au lieu de `openai` :
 ```php
 new Agent([
     'provider' => 'openai-responses',
-    'model'    => 'gpt-5',
+    'model'    => 'gpt-6.3-astra',
 ]);
 ```
 
@@ -254,7 +254,7 @@ Config Laravel :
 'providers' => [
     'openai-responses' => [
         'api_key' => env('OPENAI_API_KEY'),
-        'model'   => 'gpt-5',
+        'model'   => 'gpt-6.3-astra',
         'store'   => true,    // requis pour previous_response_id
     ],
 ],
@@ -286,7 +286,7 @@ Pointez `base_url` sur votre ressource Azure. Détection automatique via six mar
 
 ```bash
 export AZURE_OPENAI_API_KEY=...
-export AZURE_OPENAI_BASE=https://my-resource.openai.azure.com/openai/deployments/gpt-5
+export AZURE_OPENAI_BASE=https://my-resource.openai.azure.com/openai/deployments/gpt-6.3-astra
 ```
 
 ```php
@@ -310,12 +310,12 @@ Tous deux sans auth — le SDK envoie un Bearer token placeholder pour que Guzzl
 
 ```bash
 # Installer + pull un modèle (hors SuperAgent) :
-ollama pull llama3.2
+ollama pull gemma4
 ollama serve &
 ```
 
 ```php
-new Agent(['provider' => 'ollama', 'model' => 'llama3.2']);
+new Agent(['provider' => 'ollama', 'model' => 'gemma4']);   // gemma4 is the default
 ```
 
 **LM Studio** (port 1234 par défaut, depuis v0.9.1) :
@@ -493,7 +493,7 @@ La `ModelTierMap` par défaut est multi-fournisseurs (Anthropic + DeepSeek). Sur
 ```php
 'squad' => [
     'tier_map' => [
-        'expert' => ['provider' => 'openai', 'model' => 'gpt-5-pro'],
+        'expert' => ['provider' => 'openai', 'model' => 'gpt-6.3-astra'],
     ],
 ],
 ```
@@ -559,8 +559,8 @@ $plan = new SquadPlan(
         new SubTask('review', 'reviewer', "Artefact :\n{{steps.write.output}}", DifficultyClass::EXPERT, ['write']),
     ],
     tierMap: [
-        'hard'   => ['provider' => 'anthropic', 'model' => 'claude-opus-4-7'],
-        'expert' => ['provider' => 'openai',    'model' => 'gpt-5.1-codex'],
+        'hard'   => ['provider' => 'anthropic', 'model' => 'claude-opus-5-5'],
+        'expert' => ['provider' => 'openai',    'model' => 'gpt-6.3-astra'],
     ],
     loops: [new ReviewerLoopBinding('write', 'review', 'review.feedback', maxRetries: 3)],
 );
@@ -588,16 +588,16 @@ SUPERAGENT_MODE_ESCALATE_TO=smart
 
 Référence complète (cycle de vie de ModeContext, installation SPI, détection de cycles, escalade de ReviewerLoopRunner) dans [ADVANCED_USAGE §62](docs/ADVANCED_USAGE.md#62-cross-mode-orchestration).
 
-### Gemini 3.5 *(v1.0.5)*
+### Gemini *(v1.0.5)*
 
-Rien à installer au-delà du paquet standard — `gemini-3.8-flash` / `gemini-3.7-flash` / `gemini-3.1-flash-lite` sont déjà dans le `resources/models.json` livré. Définir la clé :
+Rien à installer au-delà du paquet standard — `gemini-4-hydrogen` / `gemini-4-neon` / `gemini-4-carbon` / `gemini-3.8-flash` / `gemini-3.5-flash-lite` sont déjà dans le `resources/models.json` livré. Définir la clé :
 
 ```bash
 export GEMINI_API_KEY=AIzaSy…    # clé AI Studio, ou VERTEX_* pour OAuth/Vertex
-superagent --provider gemini --model gemini-3.5-pro "explique ce fichier" ./src/Foo.php
+superagent --provider gemini --model gemini-4-hydrogen "explique ce fichier" ./src/Foo.php
 ```
 
-Le modèle par défaut du provider est maintenant `gemini-3.8-flash` (GA 2026-09-02, tarif de lancement $0.75/$3.75 par 1M jusqu'au 2026-12-31, puis $1.50/$7.50 ; `thinking_level` vaut `low|medium|high` — `minimal` y est refusé et le SDK le ramène à `low`) ; passer `--model gemini-3.1-pro-preview` pour les tâches les plus dures ou `--model gemini-3.1-flash-lite` pour le moins cher.
+Le modèle par défaut du provider est maintenant `gemini-4-hydrogen` (GA 2026-11-12, $1.50/$7.50 par 1M, $0.075 en cache ; `thinking_level` vaut `low|medium|high|xhigh`) ; passer `--model gemini-4-carbon` pour les tâches les plus dures ($4/$20) ou `--model gemini-3.5-flash-lite` pour le moins cher ($0.30/$2.50). `gemini-3.8-flash` ($0.75/$3.75 jusqu'au 2026-12-31, puis $1.50/$7.50) refuse `thinking_level: minimal`, que le SDK ramène à `low`.
 
 ### Serveurs LSP *(v1.0.5)*
 
@@ -739,13 +739,13 @@ Voir [ADVANCED_USAGE §83](docs/ADVANCED_USAGE_FR.md) pour le registre complet e
 
 ### Qwen 3.7 / Qwen-Anthropic *(v1.0.6)*
 
-Le modèle Qwen par défaut est maintenant `qwen3.8-max-0902` (instantané du 2026-09-02 : 1M ctx, $2 / $6 par 1M tokens, multimodal, codage à l'échelle d'un projet et agents collaboratifs nettement renforcés ; `qwen3.8-max` et `qwen3.7-max` restent accessibles, et les paliers moins chers `qwen3.8-flash` / `qwen3.8-27b` sont au catalogue). Trois clés provider accèdent à Qwen :
+Le modèle Qwen par défaut est maintenant `qwen4-max` (GA 2026-11-16 : 1M ctx, $1.50 / $4.50 par 1M tokens, $0.075 en cache hit, thinking avec une molette d'effort `low|high|xhigh` ; `qwen3.8-max-0902`, `qwen3.8-max` et `qwen3.7-max` restent accessibles, et les paliers moins chers `qwen4-35b-a3b` / `qwen3.8-flash` / `qwen3.8-27b` sont au catalogue). Trois clés provider accèdent à Qwen :
 
 ```php
 // Endpoint OpenAI-compat (recommandé pour la parité avec le reste du SDK)
 $agent = new Agent(['provider' => 'qwen', 'api_key' => env('DASHSCOPE_API_KEY')]);
 
-// Endpoint DashScope natif (à utiliser uniquement si vous avez besoin du contrôle thinking_budget — famille 3.6)
+// Endpoint DashScope natif (à utiliser uniquement si vous avez besoin du contrôle thinking_budget)
 $agent = new Agent(['provider' => 'qwen-native', 'api_key' => env('DASHSCOPE_API_KEY')]);
 
 // Endpoint compatible protocole Anthropic (drop-in pour clients Claude Code)
@@ -769,7 +769,7 @@ $agent = new Agent(['provider' => 'meta']);                       // → muse-sp
 $agent->run('refactorise ce module', ['reasoning_effort' => 'xhigh', 'grounding' => true]);
 ```
 
-`muse-spark-1.3` est le défaut (contexte 1 M, 1,25 $/0,15 $ en cache/4,25 $ par 1M, entrée texte + image + vidéo + audio + PDF). Le raisonnement est toujours actif — la molette va de `minimal` à `max` et `reasoning_effort: none` renvoie 400, donc `off` plancher à `minimal` (`max` est réservé au 1.3 Standard).
+`muse-spark-1.3` est le défaut (contexte 1 M, 1,25 $/0,15 $ en cache/4,25 $ par 1M, entrée texte + image + vidéo + audio + PDF). Le raisonnement est toujours actif — la molette va de `minimal` à `max` et `reasoning_effort: none` renvoie 400, donc `off` plancher à `minimal` (`max` existe sur Spark 1.3, Muse Wonder et Muse Ember ; Spark 1.1 / 1.2 s'arrêtent à `xhigh`). `muse-wonder-1.0` (frontier en preview, 4 $/20 $) et `muse-ember-1.1` (bas coût, 0,07 $/0,35 $) sont aussi au catalogue.
 
 Les trois protocoles Meta sont câblés : `provider=meta` (Chat Completions), `provider=meta-responses` (Responses — la seule route qui rejoue le raisonnement entre les tours, à utiliser pour les boucles d'agent) et la route compatible Anthropic via `provider=anthropic` + `base_url=https://api.meta.ai`.
 
@@ -785,8 +785,6 @@ while (! $provider->poll($job)->isTerminal()) { sleep(2); }
 $message = $provider->fetch($job);
 $provider->deleteBackground($job);
 ```
-
-> Les ids `-contributor` sont ~12× moins chers parce que Meta entraîne ses modèles sur vos prompts et complétions. Ils sont catalogués mais jamais aliasés — nommez l'id explicitement si vous voulez cet échange.
 
 ### Import de session pi *(v1.0.6)*
 

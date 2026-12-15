@@ -48,11 +48,11 @@ final class ModelTierMap
     public static function defaults(): array
     {
         return [
-            DifficultyClass::TRIVIAL->value  => ['provider' => 'anthropic', 'model' => 'claude-haiku-4-5-20251001'],
+            DifficultyClass::TRIVIAL->value  => ['provider' => 'anthropic', 'model' => 'claude-haiku-5-5'],
             DifficultyClass::EASY->value     => ['provider' => 'deepseek',  'model' => 'deepseek-flash'],
-            DifficultyClass::MODERATE->value => ['provider' => 'anthropic', 'model' => 'claude-sonnet-4-6'],
+            DifficultyClass::MODERATE->value => ['provider' => 'anthropic', 'model' => 'claude-sonnet-5-5'],
             DifficultyClass::HARD->value     => ['provider' => 'deepseek',  'model' => 'deepseek-v4-pro'],
-            DifficultyClass::EXPERT->value   => ['provider' => 'anthropic', 'model' => 'claude-fable-5-1'],
+            DifficultyClass::EXPERT->value   => ['provider' => 'anthropic', 'model' => 'claude-fable-5-2'],
         ];
     }
 

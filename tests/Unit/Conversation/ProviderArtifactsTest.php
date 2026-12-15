@@ -92,4 +92,69 @@ class ProviderArtifactsTest extends TestCase
 
         $this->assertSame($msg, $out, 'no-op path must not allocate a new message');
     }
+
+    public function test_capture_keeps_signature_and_restore_puts_blocks_back_in_place(): void
+    {
+        $orig = new AssistantMessage();
+        $orig->content = [
+            ContentBlock::thinking('', 'sig-1'),
+            ContentBlock::text('a'),
+            ContentBlock::redactedThinking('enc'),
+            ContentBlock::toolUse('tu', 'x', []),
+        ];
+
+        $captured = ProviderArtifacts::captureAnthropicThinking($orig);
+        $this->assertSame(['text', 'tool_use'], array_map(fn (ContentBlock $b) => $b->type, $captured->content));
+        $this->assertSame('sig-1', ProviderArtifacts::get($captured->metadata, 'anthropic', 'thinking')[0]['signature']);
+
+        $restored = ProviderArtifacts::restoreAnthropicThinking($captured);
+        $this->assertSame(
+            ['thinking', 'text', 'redacted_thinking', 'tool_use'],
+            array_map(fn (ContentBlock $b) => $b->type, $restored->content),
+        );
+        $this->assertSame('sig-1', $restored->content[0]->signature);
+        $this->assertSame('enc', $restored->content[2]->data);
+    }
+
+    public function test_restore_skips_unsigned_entries(): void
+    {
+        $msg = new AssistantMessage();
+        $msg->content = [ContentBlock::thinking('no signature'), ContentBlock::text('a')];
+
+        $captured = ProviderArtifacts::captureAnthropicThinking($msg);
+
+        $this->assertSame($captured, ProviderArtifacts::restoreAnthropicThinking($captured));
+    }
+
+    public function test_anthropic_wire_replays_signed_thinking_and_drops_unsigned(): void
+    {
+        $signed = new AssistantMessage();
+        $signed->content = [ContentBlock::thinking('', 'sig'), ContentBlock::text('hi')];
+        $unsigned = new AssistantMessage();
+        $unsigned->content = [ContentBlock::thinking('from another provider'), ContentBlock::text('yo')];
+        $onlyUnsigned = new AssistantMessage();
+        $onlyUnsigned->content = [ContentBlock::thinking('reasoning only')];
+
+        $wire = (new \SuperAgent\Conversation\Transcoder())->encode(
+            [$signed, $unsigned, $onlyUnsigned],
+            \SuperAgent\Conversation\WireFamily::Anthropic,
+        );
+
+        $this->assertCount(2, $wire, 'a turn with only unreplayable thinking is left out');
+        $this->assertSame(['type' => 'thinking', 'thinking' => '', 'signature' => 'sig'], $wire[0]['content'][0]);
+        $this->assertSame([['type' => 'text', 'text' => 'yo']], $wire[1]['content']);
+    }
+
+    public function test_anthropic_wire_restores_stashed_thinking_after_a_handoff(): void
+    {
+        $msg = new AssistantMessage();
+        $msg->content = [ContentBlock::thinking('', 'sig'), ContentBlock::toolUse('tu', 'x', ['a' => 1])];
+        $stashed = ProviderArtifacts::captureAnthropicThinking($msg);
+
+        $wire = (new \SuperAgent\Conversation\Transcoder())->encode([$stashed], \SuperAgent\Conversation\WireFamily::Anthropic);
+
+        $this->assertSame('thinking', $wire[0]['content'][0]['type']);
+        $this->assertSame('sig', $wire[0]['content'][0]['signature']);
+        $this->assertSame('tool_use', $wire[0]['content'][1]['type']);
+    }
 }

@@ -5,7 +5,7 @@ description: |
   baked in instead of getting one model's habits twice.
 
 tier_map:
-  hard: {provider: cli:claude_cli, model: claude-opus-4-7}
+  hard: {provider: cli:claude_cli, model: claude-opus-5-5}
 
 steps:
   - name: driver-pass

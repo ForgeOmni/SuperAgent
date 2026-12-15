@@ -13,7 +13,7 @@
 - $kimi = ProviderRegistry::create('openai', [
 -     'api_key'  => getenv('KIMI_API_KEY'),
 -     'base_url' => 'https://api.moonshot.ai',
--     'model'    => 'kimi-k2-6',
+-     'model'    => 'kimi-k3.1-pro',
 - ]);
 + $kimi = ProviderRegistry::create('kimi');
 ```
@@ -45,7 +45,7 @@ C'est toute la migration. Le reste est un bonus.
 
 **Variable d'env** : `KIMI_API_KEY` (auparavant `OPENAI_API_KEY` détourné). Alias `MOONSHOT_API_KEY` aussi reconnu.
 
-**Modèle par défaut** : `kimi-k2-6` (auparavant à coder en dur).
+**Modèle par défaut** : `kimi-k3.1-pro` (auparavant à coder en dur).
 
 **Capacités débloquées** :
 - Outils `kimi_file_extract` / `kimi_batch` / `kimi_swarm`
@@ -75,7 +75,6 @@ nouvelle forme (`enable_thinking`, `enable_code_interpreter`, etc.).
 - Quatre régions au lieu d'une
 - Passage de `enable_thinking` + `thinking_budget`
 - `enable_code_interpreter`
-- Outil `qwen_long_file` pour le mode référence de fichier à 10M tokens
 - Intégration complète `SupportsThinking` avec `ThinkingAdapter`
 
 ### GLM (Z.AI / BigModel)
@@ -109,7 +108,7 @@ nouvelle forme (`enable_thinking`, `enable_code_interpreter`, etc.).
 
 **Capacités débloquées** :
 - `minimax_tts` / `minimax_music` / `minimax_video` / `minimax_image` comme outils
-- La fonctionnalité `agent_teams` active le mode multi-agent natif de M2.7
+- La fonctionnalité `agent_teams` active le mode multi-agent natif de MiniMax
 
 ## CredentialPool — étiquetez vos clés
 

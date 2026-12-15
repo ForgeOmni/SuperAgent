@@ -6,7 +6,10 @@ namespace SuperAgent\Providers;
 
 use SuperAgent\Auth\QwenCodeCredentials;
 use SuperAgent\Exceptions\ProviderException;
+use SuperAgent\Messages\Message;
+use SuperAgent\Providers\Capabilities\SupportsReasoningEffort;
 use SuperAgent\Providers\Capabilities\SupportsThinking;
+use SuperAgent\Providers\Concerns\ResolvesModelCapabilities;
 
 /**
  * Alibaba Qwen — DashScope OpenAI-compatible API.
@@ -30,40 +33,48 @@ use SuperAgent\Providers\Capabilities\SupportsThinking;
  *   - `cn`             → dashscope.aliyuncs.com       — Beijing
  *   - `hk`             → cn-hongkong.dashscope.aliyuncs.com
  *
- * Thinking on Qwen3 / Qwen3.6 is opt-in via `extra_body.enable_thinking`
- * (boolean only — there is NO `thinking_budget` on this endpoint).
- * `thinkingRequestFragment()` emits the correct shape; the budget
- * argument is accepted for interface compatibility but ignored, with a
- * one-shot warning when `SUPERAGENT_DEBUG=1` so callers migrating from
- * the native endpoint notice.
+ * Thinking: `enable_thinking` and `preserve_thinking` are top-level
+ * booleans (both default ON on Qwen4-Max). Qwen4-Max adds
+ * `reasoning_effort` low | high | xhigh (minimal → low, medium → high,
+ * max → xhigh) and documents `thinking_budget` (default 131072), which is
+ * passed through when set explicitly. With preserved thinking the prior
+ * turns' reasoning is replayed as `reasoning_content`; Alibaba requires
+ * encrypted reasoning to go back verbatim, so it is never rewritten.
+ * Effort levels / preserved thinking come from the catalog
+ * (`effort_levels`, `preserved_thinking`).
  */
-class QwenProvider extends ChatCompletionsProvider implements SupportsThinking
+class QwenProvider extends ChatCompletionsProvider implements SupportsThinking, SupportsReasoningEffort
 {
-    private static bool $thinkingBudgetWarned = false;
+    use ResolvesModelCapabilities;
 
     public function thinkingRequestFragment(int $budgetTokens): array
     {
-        // DashScope's OpenAI-compatible endpoint accepts `enable_thinking` as
-        // a top-level boolean (delivered through OpenAI SDK's `extra_body`,
-        // which on the wire just lands at the body root). There is NO
-        // `thinking_budget` on this path — qwen-code grep shows zero hits.
-        //
-        // We accept the budget arg for interface compatibility but only
-        // surface a debug warning the first time a positive budget shows up
-        // so callers migrating from QwenNativeProvider know it's a no-op.
-        if ($budgetTokens > 0 && getenv('SUPERAGENT_DEBUG') === '1' && ! self::$thinkingBudgetWarned) {
-            self::$thinkingBudgetWarned = true;
-            error_log(
-                '[SuperAgent][qwen] thinking_budget is ignored on the OpenAI-compatible '
-                . 'DashScope endpoint. Switch to provider=qwen-native for budget control, '
-                . 'or omit `budget` from the thinking spec.'
-            );
-        }
-
-        // Emit at top level — `FeatureAdapter::merge()` deep-merges into the
-        // outgoing body so `enable_thinking: true` lands at body root, where
-        // DashScope's compatible endpoint accepts it.
+        // `enable_thinking` lands at the body root (OpenAI SDK's
+        // `extra_body`). The generic thinking spec's budget (default 4000)
+        // is NOT forwarded: it would cap Qwen4-Max far below its 131072
+        // default. Pass `thinking_budget` as an option to set one.
         return ['enable_thinking' => true];
+    }
+
+    /**
+     * `off` → `enable_thinking: false`. Otherwise thinking goes on and, on
+     * models with an effort dial (catalog `effort_levels`; Qwen4-Max:
+     * low | high | xhigh), the level snaps onto it. Models without a dial
+     * just get thinking switched on. Unknown values return [].
+     *
+     * @return array<string, mixed>
+     */
+    public function reasoningEffortFragment(string $effort): array
+    {
+        if (self::isEffortOff($effort)) {
+            return ['enable_thinking' => false];
+        }
+        $levels = $this->effortLevelsFor($this->model, []);
+        if ($levels === []) {
+            return self::snapEffort($effort, ['low', 'high']) === null ? [] : ['enable_thinking' => true];
+        }
+        $level = self::snapEffort($effort, $levels);
+        return $level === null ? [] : ['enable_thinking' => true, 'reasoning_effort' => $level];
     }
 
     protected function providerName(): string
@@ -142,13 +153,30 @@ class QwenProvider extends ChatCompletionsProvider implements SupportsThinking
 
     protected function defaultModel(): string
     {
-        // Bumped to the 3.8-Max-0902 snapshot (2026-09-02): same 1M context
-        // and $2/$6 per 1M as the 2026-08-03 GA build, with markedly stronger
-        // engineering-scale coding, long-horizon autonomous development and
-        // collaborative-agent behaviour. For thinking-budget control opt into
-        // provider=qwen-native (3.6 is still the latest there). For
-        // Anthropic-protocol drop-in mode use provider=qwen-anthropic.
-        return 'qwen3.8-max-0902';
+        // Qwen4-Max (GA 2026-11-16). For the Anthropic-protocol drop-in
+        // use provider=qwen-anthropic; for DashScope-native body shape use
+        // provider=qwen-native.
+        return 'qwen4-max';
+    }
+
+    /**
+     * Replay reasoning as `reasoning_content` on preserved-thinking models
+     * (Qwen4-Max); older models get the plain OpenAI-Chat encoding.
+     *
+     * @param Message[] $messages
+     * @return list<array<string, mixed>>
+     */
+    public function formatMessages(array $messages): array
+    {
+        if ($this->preservesThinking($this->model)) {
+            return $this->encodeWithReasoningReplay($messages);
+        }
+        return parent::formatMessages($messages);
+    }
+
+    public function preservesThinking(string $model): bool
+    {
+        return $this->capabilityFlag($model, 'preserved_thinking', str_starts_with(strtolower($model), 'qwen4-max'));
     }
 
     /**
@@ -221,6 +249,25 @@ class QwenProvider extends ChatCompletionsProvider implements SupportsThinking
             $body['vl_high_resolution_images'] = true;
         }
 
+        // Thinking knobs. `thinking` (bool) is shorthand for enable_thinking;
+        // `reasoning_effort` wins over it.
+        if (isset($options['thinking']) && is_bool($options['thinking'])) {
+            $body['enable_thinking'] = $options['thinking'];
+        }
+        foreach (['enable_thinking', 'preserve_thinking'] as $flag) {
+            if (isset($options[$flag])) {
+                $body[$flag] = (bool) $options[$flag];
+            }
+        }
+        if (isset($options['thinking_budget'])) {
+            $body['thinking_budget'] = (int) $options['thinking_budget'];
+        }
+        if (isset($options['reasoning_effort']) && is_string($options['reasoning_effort'])) {
+            foreach ($this->reasoningEffortFragment($options['reasoning_effort']) as $k => $v) {
+                $body[$k] = $v;
+            }
+        }
+
         $metadata = array_filter([
             'sessionId' => $options['session_id'] ?? null,
             'promptId'  => $options['prompt_id'] ?? null,
@@ -232,24 +279,23 @@ class QwenProvider extends ChatCompletionsProvider implements SupportsThinking
     }
 
     /**
-     * Vision-capable Qwen model ids — match qwen-code's detection in
-     * `dashscope.ts:116-128`. Kept as a static helper so unit tests
-     * can hit the heuristic without constructing a provider.
+     * Vision-capable Qwen model ids. The catalog's `vision` capability
+     * decides for known ids; unknown ids (dated snapshots, user overrides)
+     * fall back to the id prefix, matching qwen-code's detection in
+     * `dashscope.ts`. Static so unit tests can hit it without a provider.
      */
     public static function isVisionModel(string $modelId): bool
     {
+        $caps = ModelCatalog::model($modelId) !== null ? ModelCatalog::capabilitiesFor($modelId) : [];
+        if (array_key_exists('vision', $caps)) {
+            return (bool) $caps['vision'];
+        }
         $id = strtolower($modelId);
         return str_starts_with($id, 'qwen-vl')
-            || str_starts_with($id, 'qwen3-vl')
-            || str_starts_with($id, 'qwen3.5-plus')
             || str_starts_with($id, 'qwen3-omni')
-            // qwen3.7-plus is the 3.7 multimodal variant (vision-capable).
-            // qwen3.7-max is text-only — explicitly NOT in this match.
             || str_starts_with($id, 'qwen3.7-plus')
-            // qwen3.8-max (incl. the -0902 snapshot) is multimodal (vision)
-            // unlike its 3.7 predecessor; so are 3.8-flash and 3.8-27b, which
-            // are vision-language models by construction.
-            || str_starts_with($id, 'qwen3.8-');
+            || str_starts_with($id, 'qwen3.8-')
+            || str_starts_with($id, 'qwen4');
     }
 
     /**

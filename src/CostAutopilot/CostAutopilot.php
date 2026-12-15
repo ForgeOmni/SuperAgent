@@ -25,7 +25,7 @@ use SuperAgent\Tracing\TraceCollector;
  *
  * Usage:
  *   $autopilot = new CostAutopilot($config);
- *   $autopilot->setCurrentModel('claude-opus-4-20250514');
+ *   $autopilot->setCurrentModel('claude-opus-5-5');
  *
  *   // After each provider call in the QueryEngine loop:
  *   $decision = $autopilot->evaluate($sessionCostUsd);

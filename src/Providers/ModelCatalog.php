@@ -120,6 +120,46 @@ class ModelCatalog
     }
 
     /**
+     * Per-million prices that apply to one request, given its prompt size.
+     *
+     * Several models bill the whole request at a higher rate once the prompt
+     * crosses a threshold (Haiku 5.5 above 100K, GPT-6.x above 272K, Grok 4.x
+     * and Muse Ember 1.0 at 200K, MiniMax M3 above 512K). The catalog carries
+     * that tier as `long_context: {above, input, output, cache_hit_input}`;
+     * `$promptTokens` counts every input token, cache reads and writes included,
+     * which is how the providers measure the threshold.
+     *
+     * @return array{input: float, output: float, cache_hit_input: ?float}|null
+     *
+     * @since 1.3.0
+     */
+    public static function pricingForPrompt(string $id, int $promptTokens): ?array
+    {
+        $entry = self::model($id);
+        if ($entry === null || ! isset($entry['input'], $entry['output'])) {
+            return null;
+        }
+
+        $prices = [
+            'input' => (float) $entry['input'],
+            'output' => (float) $entry['output'],
+            'cache_hit_input' => isset($entry['cache_hit_input']) ? (float) $entry['cache_hit_input'] : null,
+        ];
+
+        $tier = $entry['long_context'] ?? null;
+        if (is_array($tier) && isset($tier['above'], $tier['input'], $tier['output'])
+            && $promptTokens > (int) $tier['above']) {
+            $prices = [
+                'input' => (float) $tier['input'],
+                'output' => (float) $tier['output'],
+                'cache_hit_input' => isset($tier['cache_hit_input']) ? (float) $tier['cache_hit_input'] : $prices['cache_hit_input'],
+            ];
+        }
+
+        return $prices;
+    }
+
+    /**
      * All models for a given provider.
      *
      * @return array<int, array<string, mixed>>

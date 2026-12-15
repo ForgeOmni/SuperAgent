@@ -7,6 +7,73 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.5] - 2026-12-14
+
+### 💻 Summary
+
+**Every provider now targets the lineup that is actually served on 2026-12-14.** The catalog listed models that had been shut down, were scheduled to shut down, or only answered through an automatic redirect. It also lacked a year of releases. The providers still sent parameters the newer models reject: `budget_tokens`, `thinking: disabled` where thinking is always on, sampling parameters, forced `tool_choice`, `thinkingBudget`. Retired models are deleted, current ones are added, the rules each model enforces are read from the catalog, and the new features each vendor shipped can be reached through options.
+
+### Changed: default models (cost impact)
+
+| Provider | Was | Now | Price per M (in / out), was → now |
+|---|---|---|---|
+| anthropic | claude-opus-5 | `claude-opus-5-5` | $5 / $25 → $4 / $20 |
+| openai | gpt-4o | `gpt-6.3-astra` | $2.50 / $10 → **$8 / $40** |
+| openai-responses | gpt-5.6-sol | `gpt-6.3-astra` | $5 / $30 → **$8 / $40** |
+| openrouter | anthropic/claude-3-5-sonnet (retired) | `anthropic/claude-sonnet-5.5` | → $2 / $10 |
+| bedrock | claude-3-5-sonnet v2 (retired) | `global.anthropic.claude-sonnet-5-5` | → $2 / $10 |
+| gemini | gemini-3.8-flash | `gemini-4-hydrogen` | $0.75 / $3.75 → **$1.50 / $7.50** |
+| kimi | kimi-k3 | `kimi-k3.1-pro` | $3 / $15 → $2 / $10 |
+| qwen | qwen3.8-max-0902 | `qwen4-max` | $2 / $6 → $1.50 / $4.50 |
+| qwen-native | qwen3.6-max-preview (retired) | `qwen4-max` | → $1.50 / $4.50 |
+| glm | glm-5.3 | `glm-5.4` | $1.40 / $4.40 (unchanged) |
+| minimax | MiniMax-M3 | `MiniMax-M4` | $0.30 / $1.20 → **$0.80 / $3.10** |
+| grok | grok-4.6 | `grok-4.7` | $2 / $6 (unchanged) |
+| ollama | llama2 | `gemma4` | local |
+| meta, deepseek | unchanged (`muse-spark-1.3`, `deepseek-flash`) | | |
+
+Code that names a model explicitly is unaffected. Code that relied on a default should check the new price.
+
+### Removed
+
+- **Retired or retiring models**, from the catalog, the pricing table, the resolver, the fallback chains, examples and docs. This covers every model with a published shutdown date, whatever the date, and every id the vendor now redirects to another model. Examples: all `claude-3*` / Claude 4.0–4.5 snapshots except Haiku 4.5, the GPT-4 / 3.5 / o-series / GPT-5 base line, Gemini 1.5–2.5 Pro/Flash and 3.7, `grok-3*` / `grok-4` / `grok-build`, `deepseek-chat` / `deepseek-reasoner` / `deepseek-v4-flash`, Kimi K2, Qwen 3.x Max/Plus, `qwen-long`, MiniMax M2, and the Muse Spark contributor tiers.
+- **All legacy Ollama models** (llama2, mistral, codellama…). The Ollama block lists only current tool-calling models.
+- **`QwenLongFileTool`**: `qwen-long` shuts down on 2027-03-01.
+- **Bedrock Titan and Llama paths.** BedrockProvider is now Claude-only.
+- **Duplicate pricing tables** in CostTrackingMiddleware, MetricsCollector, CostTracker and CostPredictor. They all read `CostCalculator`, which reads the catalog.
+
+### Added
+
+- **Long-context pricing tiers.** A catalog row can carry `long_context: {above, input, output, cache_hit_input}`, and `ModelCatalog::pricingForPrompt()` / `CostCalculator` bill the whole request at that rate once the prompt (cache reads and writes included) passes the threshold. Cache reads use the published cache price when there is one.
+- **Pinned version aliases** (`ModelResolver::pin()`): `opus-5`, `fable-5.1`, `gpt-6.2` stay on their version instead of jumping to the newest model in the family.
+- **Anthropic / Bedrock** (`ClaudeModelRules`, `ClaudeStreamAccumulator`):
+  - Signed and redacted thinking blocks are kept and replayed, including through handoffs and checkpoints.
+  - `ThinkingConfig::betweenTools()`, `withDisplay()` and `withBlockBinding()`.
+  - `speed: fast`, the `computer_toolset_20260801` tool, `refusal` stop reason with `stop_details`, and per-request beta headers.
+  - Forced `tool_choice`, sampling parameters and prefill are dropped on the models that reject them.
+  - Bedrock gains tool-call streaming (it used to drop tool input) and `session_token`.
+- **OpenAI**:
+  - Effort is clamped to each model's dial.
+  - Tool calls go through the Responses API automatically on models that need it.
+  - `service_tier` (fast / ultrafast), `prompt_cache_retention`, `persistent_reasoning`, the `video_read` tool, and `max_completion_tokens`.
+- **Gemini**:
+  - `thinkingLevel` per model, including `xhigh`, replaces `thinkingBudget`. Gemini 4 gets `thinkingSummaries`.
+  - Thought parts and their signatures are replayed.
+  - Sampling parameters are dropped where they are deprecated, and output is capped at `max_output`.
+- **Grok**: an effort dial per model, `safety_identifier`, `guidelines`.
+- **Meta**: Muse Wonder 1.0 and Ember 1.1, the effort dial up to `max`, and the `computer_use` tool.
+- **DeepSeek**: `builtin_tools` and `parallel_tool_calls`; `thinking: false` selects non-thinking mode.
+- **Qwen / Kimi / GLM / MiniMax**: reasoning-effort dials snapped to each model's levels. Preserved reasoning is replayed as `reasoning_content`. Always-on thinking is never sent as disabled.
+- **Ollama**: native `tools` and `think` for catalog models, and the `:latest` tag is understood.
+
+### Fixed
+
+- Cursor rows reused Anthropic and Meta ids, so loading the catalog overwrote those models' provider and capabilities. A test now rejects duplicate ids across providers.
+- `OllamaProvider` and `QwenNativeProvider` called `new AssistantMessage(content: …)`, which threw on every chat.
+- `BedrockProvider` streaming called a handler method that does not exist and never assembled tool input.
+- The checkpoint serializer dropped thinking signatures, so a restored conversation could not be replayed to Claude.
+- `CostEstimate` / `CostPredictor` now resolve aliases (`opus`, `sonnet`) before looking up a price.
+
 ## [1.2.2] - 2026-09-17
 
 ### 💻 Summary

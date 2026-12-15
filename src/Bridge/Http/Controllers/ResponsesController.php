@@ -24,7 +24,7 @@ class ResponsesController
         $systemPrompt = $parsed['systemPrompt'];
 
         // Resolve model
-        $requestedModel = $body['model'] ?? config('superagent.bridge.default_model', 'gpt-4o');
+        $requestedModel = $body['model'] ?? config('superagent.bridge.default_model', 'gpt-6.3-astra');
         $options = $this->buildOptions($body, $requestedModel);
 
         // Build enhanced provider

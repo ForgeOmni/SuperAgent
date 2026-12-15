@@ -4,13 +4,19 @@ declare(strict_types=1);
 
 namespace SuperAgent\Thinking;
 
+use SuperAgent\Providers\ClaudeModelRules;
+
 /**
  * Extended thinking configuration and capability detection ported from Claude Code.
  *
- * Three thinking modes:
- *  - adaptive: Model decides when/how much to think (default for 4.6+ models)
- *  - enabled:  Always think with a fixed budget
- *  - disabled: No thinking
+ * Thinking modes:
+ *  - adaptive:      Model decides when/how much to think (4.6+ models)
+ *  - enabled:       Fixed budget (Haiku 4.5); adaptive on newer models
+ *  - between_tools: Skip up-front thinking, think between tool calls
+ *                   (Sonnet 5.5, effort ≤ high); adaptive elsewhere
+ *  - disabled:      No thinking where the model allows it
+ *
+ * Model rules live in ClaudeModelRules.
  *
  * Ultrathink trigger: the keyword "ultrathink" in user messages sets
  * the thinking budget to maximum (available tokens).
@@ -26,8 +32,10 @@ class ThinkingConfig
     /** Maximum thinking budget tokens */
     private const MAX_BUDGET_TOKENS = 128000;
 
-    private string $mode; // 'adaptive', 'enabled', 'disabled'
+    private string $mode; // 'adaptive', 'enabled', 'between_tools', 'disabled'
     private int $budgetTokens;
+    private ?string $display = null;
+    private ?string $prefixMismatchBehavior = null;
 
     public function __construct(
         string $mode = 'disabled',
@@ -51,6 +59,15 @@ class ThinkingConfig
     public static function enabled(int $budgetTokens = self::DEFAULT_BUDGET_TOKENS): self
     {
         return new self('enabled', $budgetTokens);
+    }
+
+    /**
+     * Skip up-front thinking and think only between tool calls (Sonnet 5.5's
+     * replacement for `disabled`, effort ≤ high).
+     */
+    public static function betweenTools(): self
+    {
+        return new self('between_tools');
     }
 
     /**
@@ -116,101 +133,121 @@ class ThinkingConfig
     {
         if (self::hasUltrathinkKeyword($userMessage)
             && \SuperAgent\Config\ExperimentalFeatures::enabled('ultrathink')) {
-            return new self('enabled', self::MAX_BUDGET_TOKENS);
+            $copy = clone $this;
+            $copy->mode = 'enabled';
+            $copy->budgetTokens = self::MAX_BUDGET_TOKENS;
+
+            return $copy;
         }
         return $this;
     }
 
     /**
-     * Check if a model supports extended thinking.
+     * Check if a model supports extended thinking (Claude 4+ and Fable /
+     * Mythos; Bedrock and Vertex ids included).
      */
     public static function modelSupportsThinking(string $model): bool
     {
-        $model = strtolower($model);
-
-        // Claude 4+ models support thinking. Fable 5 is a separate family that
-        // also thinks (always-on, adaptive).
-        $thinkingModels = [
-            'claude-4', 'claude-opus-4', 'claude-sonnet-4',
-            'claude-haiku-4', 'claude-fable', 'fable-5',
-            'claude-opus-5', 'opus-5',
-            'claude-sonnet-5', 'sonnet-5',
-        ];
-
-        foreach ($thinkingModels as $prefix) {
-            if (str_contains($model, $prefix)) {
-                return true;
-            }
-        }
-
-        // Claude 3.5 Sonnet v2 supports thinking
-        if (str_contains($model, 'claude-3-5-sonnet') && str_contains($model, '2024')) {
-            return true;
-        }
-
-        return false;
+        return ClaudeModelRules::supportsThinking($model);
     }
 
     /**
-     * Check if a model uses the adaptive-thinking surface.
-     *
-     * These models take `thinking: {type: "adaptive"}` and REJECT an explicit
-     * `budget_tokens` — Opus 5, Opus 4.7 / 4.8 and Fable 5 return a 400 if
-     * `budget_tokens` is sent, and it is deprecated on Opus 4.6 / Sonnet 4.6. On
-     * Fable 5 thinking is always on; passing `type:"disabled"` also 400s, so we
-     * simply omit the budget and let the server manage depth (steer via
-     * `output_config.effort`). On Opus 5 thinking is ON by default and
-     * `type:"disabled"` is accepted only at effort ≤ high — `disabled()` emits no
-     * `thinking` key at all, so that pairing can never 400.
+     * Check if a model uses the adaptive-thinking surface: `thinking: {type:
+     * adaptive}`, where an explicit `budget_tokens` is a 400 (Opus / Sonnet
+     * 4.6+, Haiku 5.5+, every Fable). The remaining budget model is Haiku 4.5.
      */
     public static function modelSupportsAdaptiveThinking(string $model): bool
     {
-        $model = strtolower($model);
-
-        // 4.6+ Opus/Sonnet and the Claude 5 generation (Fable 5, Opus 5,
-        // Sonnet 5) are adaptive-only.
-        $adaptiveModels = [
-            'opus-4-6', 'opus-4-7', 'opus-4-8',
-            'sonnet-4-6',
-            'claude-fable', 'fable-5',
-            'claude-opus-5', 'opus-5',
-            'claude-sonnet-5', 'sonnet-5',
-        ];
-
-        foreach ($adaptiveModels as $modelId) {
-            if (str_contains($model, $modelId)) {
-                return true;
-            }
-        }
-
-        return false;
+        return ClaudeModelRules::supportsAdaptiveThinking($model);
     }
 
     /**
-     * Build the thinking parameter for the API request body.
-     *
-     * @return array|null Thinking parameter or null if disabled
+     * Show thinking as `summarized`, `omitted` (the server default on current
+     * models: thinking blocks arrive with empty text, signature only) or
+     * `updates` (between-tool progress notes; beta
+     * `thinking-display-updates-2026-08-18`, added by the provider).
      */
-    public function toApiParameter(string $model): ?array
+    public function withDisplay(string $display): self
     {
+        $copy = clone $this;
+        $copy->display = strtolower($display);
+
+        return $copy;
+    }
+
+    /**
+     * What the API does with a replayed thinking block whose conversation
+     * prefix no longer matches (models that bind thinking blocks — Fable 5.2
+     * returns a 400 otherwise). `drop_block` drops the stale block instead;
+     * the provider adds beta `thinking-binding-controls-2026-08-01`.
+     */
+    public function withBlockBinding(string $prefixMismatchBehavior = 'drop_block'): self
+    {
+        $copy = clone $this;
+        $copy->prefixMismatchBehavior = $prefixMismatchBehavior;
+
+        return $copy;
+    }
+
+    /**
+     * Build the thinking parameter for the API request body, or null when
+     * the key should be omitted.
+     *
+     * `$effort` is the request's `output_config.effort` (null: the model's
+     * default), which decides whether thinking may be turned off:
+     *
+     *  - disabled: omitted where omitting already means "off" (Opus 4.x,
+     *    Sonnet 4.6, Haiku 4.5) and where thinking cannot be turned off
+     *    (Fable, Opus 5.5 — lower the effort instead); `{type: disabled}` on
+     *    Sonnet 5 and, at effort ≤ high, Opus 5 / Haiku 5.5;
+     *    `{type: between_tools}` on Sonnet 5.5 at effort ≤ high.
+     *  - between_tools: Sonnet 5.5 at effort ≤ high; adaptive elsewhere.
+     *  - adaptive / enabled: `{type: adaptive}` (+ display / block_binding)
+     *    on the adaptive generation — a fixed budget is a 400 there — and
+     *    `{type: enabled, budget_tokens}` on Haiku 4.5.
+     */
+    public function toApiParameter(string $model, ?string $effort = null): ?array
+    {
+        if (! ClaudeModelRules::supportsThinking($model)) {
+            return null;
+        }
+
+        $effort = ClaudeModelRules::normalizeEffort($effort) ?? ClaudeModelRules::defaultEffort($model);
+
         if ($this->mode === 'disabled') {
-            return null;
+            if (! ClaudeModelRules::thinkingOnByDefault($model) || ClaudeModelRules::thinkingAlwaysOn($model)) {
+                return null;
+            }
+            if (ClaudeModelRules::supportsBetweenTools($model)) {
+                return ClaudeModelRules::effortAtMost($effort, 'high') ? ['type' => 'between_tools'] : null;
+            }
+            $limit = ClaudeModelRules::thinkingDisableMaxEffort($model);
+
+            return $limit === null || ClaudeModelRules::effortAtMost($effort, $limit)
+                ? ['type' => 'disabled']
+                : null;
         }
 
-        if (!self::modelSupportsThinking($model)) {
-            return null;
+        if ($this->mode === 'between_tools'
+            && ClaudeModelRules::supportsBetweenTools($model)
+            && ClaudeModelRules::effortAtMost($effort, 'high')) {
+            // between_tools takes no other field (display / block_binding → 400).
+            return ['type' => 'between_tools'];
         }
 
-        // Adaptive-only models (Opus 4.6/4.7/4.8, Sonnet 4.6, Fable 5) take
-        // `{type: adaptive}` and 400 on an explicit `budget_tokens`. This holds
-        // even when the caller asked for `enabled` with a fixed budget — the
-        // budget is unsupported on these models, so honour the intent to think
-        // by switching to adaptive rather than emitting a request that 400s.
-        if (self::modelSupportsAdaptiveThinking($model)) {
-            return ['type' => 'adaptive'];
+        if (ClaudeModelRules::supportsAdaptiveThinking($model)) {
+            $param = ['type' => 'adaptive'];
+            if ($this->display !== null) {
+                $param = ClaudeModelRules::withDisplay($param, $model, $this->display);
+            }
+            if ($this->prefixMismatchBehavior !== null) {
+                $param = ClaudeModelRules::withBlockBinding($param, $model, $this->prefixMismatchBehavior);
+            }
+
+            return $param;
         }
 
-        // Older models: fixed-budget extended thinking.
+        // Haiku 4.5: fixed-budget extended thinking.
         return [
             'type' => 'enabled',
             'budget_tokens' => $this->budgetTokens,
@@ -237,5 +274,15 @@ class ThinkingConfig
     public function isAdaptive(): bool
     {
         return $this->mode === 'adaptive';
+    }
+
+    public function getDisplay(): ?string
+    {
+        return $this->display;
+    }
+
+    public function getPrefixMismatchBehavior(): ?string
+    {
+        return $this->prefixMismatchBehavior;
     }
 }

@@ -250,8 +250,8 @@ class FallbackProvider implements LLMProvider
         $costOrder = [
             'ollama',      // Free (local)
             'openrouter',  // Potentially cheaper with routing
-            'anthropic',   // Claude Haiku for cheap option
-            'openai',      // GPT-3.5-turbo for cheap option
+            'anthropic',   // Claude Haiku 5.5 for cheap option
+            'openai',      // GPT-6 Luna for cheap option
             'bedrock',     // Pay per use
         ];
         
@@ -262,11 +262,11 @@ class FallbackProvider implements LLMProvider
                     
                     // Set cheaper models
                     if ($name === 'anthropic') {
-                        $provider->setModel('claude-3-haiku-20240307');
+                        $provider->setModel('claude-haiku-5-5');
                     } elseif ($name === 'openai') {
-                        $provider->setModel('gpt-3.5-turbo');
+                        $provider->setModel('gpt-6-luna');
                     } elseif ($name === 'openrouter') {
-                        $provider->setModel('anthropic/claude-3-haiku');
+                        $provider->setModel('anthropic/claude-haiku-5.5');
                     }
                     
                     $providers[] = $provider;
@@ -289,8 +289,8 @@ class FallbackProvider implements LLMProvider
         
         // Order by quality (best first)
         $qualityOrder = [
-            'anthropic',   // Claude 3.5 Sonnet / Opus
-            'openai',      // GPT-4o
+            'anthropic',   // Claude Opus 5.5
+            'openai',      // GPT-6.3 Astra
             'openrouter',  // Access to multiple high-quality models
             'bedrock',     // Claude on AWS
             'ollama',      // Local models as last resort
@@ -303,11 +303,11 @@ class FallbackProvider implements LLMProvider
                     
                     // Set best models
                     if ($name === 'anthropic') {
-                        $provider->setModel('claude-3-5-sonnet-20241022');
+                        $provider->setModel('claude-opus-5-5');
                     } elseif ($name === 'openai') {
-                        $provider->setModel('gpt-4o');
+                        $provider->setModel('gpt-6.3-astra');
                     } elseif ($name === 'openrouter') {
-                        $provider->setModel('anthropic/claude-3-5-sonnet');
+                        $provider->setModel('anthropic/claude-opus-5.5');
                     }
                     
                     $providers[] = $provider;

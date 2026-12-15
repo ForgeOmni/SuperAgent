@@ -93,7 +93,7 @@ class AgentTemplateManager
             category: 'data',
             description: 'Processes and transforms data',
             config: [
-                'model' => 'claude-3-sonnet-20240229',
+                'model' => 'claude-sonnet-5-5',
                 'systemPrompt' => 'You are a data processing specialist. Process and transform data efficiently.',
                 'allowedTools' => ['Read', 'Write', 'Bash', 'Grep'],
                 'maxTokens' => 4096,
@@ -110,7 +110,7 @@ class AgentTemplateManager
             category: 'data',
             description: 'Extract, Transform, Load pipeline agent',
             config: [
-                'model' => 'claude-3-opus-20240229',
+                'model' => 'claude-opus-5-5',
                 'systemPrompt' => 'You are an ETL specialist. Extract data, transform it according to rules, and load to destination.',
                 'allowedTools' => ['Read', 'Write', 'Edit', 'Bash', 'SQL'],
                 'maxTokens' => 8192,
@@ -129,7 +129,7 @@ class AgentTemplateManager
             category: 'code',
             description: 'Reviews code for quality and best practices',
             config: [
-                'model' => 'claude-3-opus-20240229',
+                'model' => 'claude-opus-5-5',
                 'systemPrompt' => 'You are an expert code reviewer. Analyze code for quality, security, performance, and best practices.',
                 'allowedTools' => ['Read', 'Grep', 'Glob', 'Git'],
                 'maxTokens' => 8192,
@@ -147,7 +147,7 @@ class AgentTemplateManager
             category: 'code',
             description: 'Scans code for security vulnerabilities',
             config: [
-                'model' => 'claude-3-opus-20240229',
+                'model' => 'claude-opus-5-5',
                 'systemPrompt' => 'You are a security expert. Identify vulnerabilities, security issues, and potential attack vectors.',
                 'allowedTools' => ['Read', 'Grep', 'Glob', 'Bash'],
                 'maxTokens' => 8192,
@@ -165,7 +165,7 @@ class AgentTemplateManager
             category: 'research',
             description: 'Researches topics using web sources',
             config: [
-                'model' => 'claude-3-sonnet-20240229',
+                'model' => 'claude-sonnet-5-5',
                 'systemPrompt' => 'You are a research specialist. Find, analyze, and synthesize information from various sources.',
                 'allowedTools' => ['WebSearch', 'WebFetch', 'Write'],
                 'maxTokens' => 4096,
@@ -183,7 +183,7 @@ class AgentTemplateManager
             category: 'research',
             description: 'Creates comprehensive documentation',
             config: [
-                'model' => 'claude-3-opus-20240229',
+                'model' => 'claude-opus-5-5',
                 'systemPrompt' => 'You are a technical documentation expert. Create clear, comprehensive, and well-structured documentation.',
                 'allowedTools' => ['Read', 'Write', 'Grep', 'Glob'],
                 'maxTokens' => 8192,
@@ -202,7 +202,7 @@ class AgentTemplateManager
             category: 'testing',
             description: 'Generates comprehensive test cases',
             config: [
-                'model' => 'claude-3-sonnet-20240229',
+                'model' => 'claude-sonnet-5-5',
                 'systemPrompt' => 'You are a testing expert. Generate comprehensive test cases, including edge cases and error scenarios.',
                 'allowedTools' => ['Read', 'Write', 'Bash'],
                 'maxTokens' => 4096,
@@ -220,7 +220,7 @@ class AgentTemplateManager
             category: 'testing',
             description: 'Runs performance tests and benchmarks',
             config: [
-                'model' => 'claude-3-sonnet-20240229',
+                'model' => 'claude-sonnet-5-5',
                 'systemPrompt' => 'You are a performance testing specialist. Design and run performance tests, analyze results, identify bottlenecks.',
                 'allowedTools' => ['Bash', 'Read', 'Write'],
                 'maxTokens' => 4096,
@@ -239,7 +239,7 @@ class AgentTemplateManager
             category: 'automation',
             description: 'Manages CI/CD pipeline tasks',
             config: [
-                'model' => 'claude-3-sonnet-20240229',
+                'model' => 'claude-sonnet-5-5',
                 'systemPrompt' => 'You are a CI/CD specialist. Build, test, and deploy applications following best practices.',
                 'allowedTools' => ['Bash', 'Git', 'Docker', 'Read', 'Write'],
                 'maxTokens' => 4096,
@@ -257,7 +257,7 @@ class AgentTemplateManager
             category: 'automation',
             description: 'Handles application deployments',
             config: [
-                'model' => 'claude-3-sonnet-20240229',
+                'model' => 'claude-sonnet-5-5',
                 'systemPrompt' => 'You are a deployment specialist. Deploy applications safely with rollback capabilities.',
                 'allowedTools' => ['Bash', 'SSH', 'Docker', 'Kubernetes'],
                 'maxTokens' => 4096,

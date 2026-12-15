@@ -96,17 +96,17 @@ class ProviderRegistry
      */
     protected static array $defaultConfigs = [
         'anthropic' => [
-            'model' => 'claude-opus-5',
+            'model' => 'claude-opus-5-5',
             'max_tokens' => 4096,
             'max_retries' => 3,
         ],
         'openai' => [
-            'model' => 'gpt-4o',
+            'model' => 'gpt-6.3-astra',
             'max_tokens' => 4096,
             'max_retries' => 3,
         ],
         'openai-responses' => [
-            'model' => 'gpt-5.6-sol',
+            'model' => 'gpt-6.3-astra',
             'max_tokens' => 4096,
             'max_retries' => 3,
             // Responses-native default — let the server store state so
@@ -115,19 +115,19 @@ class ProviderRegistry
             'store' => true,
         ],
         'openrouter' => [
-            'model' => 'anthropic/claude-3-5-sonnet',
+            'model' => 'anthropic/claude-sonnet-5.5',
             'max_tokens' => 4096,
             'max_retries' => 3,
             'app_name' => 'SuperAgent',
         ],
         'bedrock' => [
-            'model' => 'anthropic.claude-3-5-sonnet-20241022-v2:0',
+            'model' => 'global.anthropic.claude-sonnet-5-5',
             'region' => 'us-east-1',
             'max_tokens' => 4096,
             'max_retries' => 3,
         ],
         'ollama' => [
-            'model' => 'llama2',
+            'model' => 'gemma4',
             'base_url' => 'http://localhost:11434',
             'max_tokens' => 2048,
             'max_retries' => 3,
@@ -140,38 +140,38 @@ class ProviderRegistry
             'max_retries' => 3,
         ],
         'gemini' => [
-            // 3.8 Flash (GA 2026-09-02) is the coding/agent flagship and
-            // Google's recommended migration target from 3.7 Flash.
-            'model' => 'gemini-3.8-flash',
+            // Gemini 4 Hydrogen (GA 2026-11-12) is Google's default
+            // general-purpose model and recommended upgrade from 3.8 Flash.
+            'model' => 'gemini-4-hydrogen',
             'max_tokens' => 8192,
             'max_retries' => 3,
         ],
         'kimi' => [
-            'model' => 'kimi-k3',
+            'model' => 'kimi-k3.1-pro',
             'region' => 'intl',
             'max_tokens' => 8192,
             'max_retries' => 3,
         ],
         'qwen' => [
-            'model' => 'qwen3.8-max-0902',
+            'model' => 'qwen4-max',
             'region' => 'intl',
             'max_tokens' => 8192,
             'max_retries' => 3,
         ],
         'qwen-native' => [
-            'model' => 'qwen3.6-max-preview',
+            'model' => 'qwen4-max',
             'region' => 'intl',
             'max_tokens' => 8192,
             'max_retries' => 3,
         ],
         'glm' => [
-            'model' => 'glm-5.3',
+            'model' => 'glm-5.4',
             'region' => 'intl',
             'max_tokens' => 8192,
             'max_retries' => 3,
         ],
         'minimax' => [
-            'model' => 'MiniMax-M3',
+            'model' => 'MiniMax-M4',
             'region' => 'intl',
             'max_tokens' => 8192,
             'max_retries' => 3,
@@ -196,7 +196,7 @@ class ProviderRegistry
             'max_retries' => 3,
         ],
         'grok' => [
-            'model' => 'grok-4.6',
+            'model' => 'grok-4.7',
             'region' => 'default',
             'max_tokens' => 8192,
             'max_retries' => 3,
@@ -918,8 +918,8 @@ class ProviderRegistry
                 'streaming' => true,
                 'tools' => true,
                 'vision' => true,
-                // qwen3.8-max flagship window; per-model values live in
-                // models.json (qwen-long goes to 10M via file reference).
+                // qwen4-max / qwen3.8-max flagship window; per-model values
+                // live in models.json.
                 'max_context' => 1_000_000,
                 'structured_output' => true,
                 'regions' => ['intl', 'us', 'cn', 'hk'],
@@ -928,7 +928,7 @@ class ProviderRegistry
                 'streaming' => true,
                 'tools' => true,
                 'vision' => true,
-                // glm-5.2 / glm-5.3 flagship window; 200K tiers (glm-5.1,
+                // glm-5.4 / 5.3 / 5.2 flagship window; 200K tiers (glm-5.1,
                 // 5-turbo, 4.x) carry per-model values in models.json.
                 'max_context' => 1_000_000,
                 'structured_output' => true,
@@ -938,7 +938,8 @@ class ProviderRegistry
                 'streaming' => true,
                 'tools' => true,
                 'vision' => true,
-                'max_context' => 204_800,
+                // MiniMax M4 / M3.1 Flash / M3 all have a 1M window.
+                'max_context' => 1_000_000,
                 'structured_output' => true,
                 'regions' => ['intl', 'cn'],
             ],
@@ -958,7 +959,8 @@ class ProviderRegistry
             'deepseek' => [
                 'streaming' => true,
                 'tools' => true,
-                'vision' => false,
+                // deepseek-flash takes images; deepseek-v4-pro does not.
+                'vision' => true,
                 'max_context' => 1_048_576,
                 'structured_output' => true,
                 'thinking' => true,
@@ -968,8 +970,8 @@ class ProviderRegistry
                 'streaming' => true,
                 'tools' => true,
                 'vision' => true,
-                // grok-4.6/4.5 flagship window; grok-4.3 (1M) and grok-4-fast
-                // (2M) go higher — per-model values live in models.json.
+                // grok-4.7 / 4.6 / 4.5 flagship window; grok-4.3 and 4.20 go
+                // to 1M — per-model values live in models.json.
                 'max_context' => 500_000,
                 'structured_output' => true,
                 'thinking' => true,

@@ -5,7 +5,7 @@ description: |
   false positive); a remediation pass produces patches.
 
 tier_map:
-  expert: {provider: cli:claude_cli, model: claude-opus-4-7}
+  expert: {provider: cli:claude_cli, model: claude-opus-5-5}
 
 steps:
   - name: discover

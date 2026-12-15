@@ -224,26 +224,9 @@ final class CostPredictor
 
     private function getModelPricing(string $model): array
     {
-        $model = mb_strtolower($model);
-
-        // Per-million token pricing
-        $pricingMap = [
-            'opus' => ['input' => 15.0, 'output' => 75.0],
-            'sonnet' => ['input' => 3.0, 'output' => 15.0],
-            'haiku' => ['input' => 0.25, 'output' => 1.25],
-            'gpt-4o' => ['input' => 2.5, 'output' => 10.0],
-            'gpt-4' => ['input' => 30.0, 'output' => 60.0],
-            'gpt-3.5' => ['input' => 0.5, 'output' => 1.5],
-        ];
-
-        foreach ($pricingMap as $name => $pricing) {
-            if (str_contains($model, $name)) {
-                return $pricing;
-            }
-        }
-
-        // Default to Sonnet-range pricing
-        return ['input' => 3.0, 'output' => 15.0];
+        // Same price list as the rest of the SDK: the model catalog first,
+        // then the CostCalculator fallback table.
+        return \SuperAgent\CostCalculator::getPricing(\SuperAgent\Providers\ModelResolver::resolve($model));
     }
 
     private function calculateVariance(array $values): float

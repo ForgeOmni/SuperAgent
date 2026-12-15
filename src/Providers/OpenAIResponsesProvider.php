@@ -29,20 +29,23 @@ use SuperAgent\StreamingHandler;
  *   - `previous_response_id` — multi-turn that skips re-sending prior
  *     context; OpenAI holds the state server-side. Large cost savings
  *     on long sessions.
- *   - Native reasoning controls — `reasoning.effort` (`minimal|low|medium|
- *     high|xhigh` pre-5.6; `none|low|medium|high|xhigh|max` on GPT-5.6,
- *     which retired `minimal`) + `reasoning.summary` — no more hacking
- *     Chat Completions with model-id tricks for o1/o3/o4-mini. GPT-5.6
- *     adds `reasoning.mode = standard|pro` (Sol Pro: same weights, more
- *     parallel compute) and `reasoning.context = auto|all_turns|
- *     current_turn` (persisted-reasoning reuse across turns); both are
- *     forwarded verbatim and normalization keeps the effort value legal
- *     for whichever generation the request targets.
+ *   - Native reasoning controls — `reasoning.effort` + `reasoning.summary`.
+ *     The effort is clamped to the target model's dial (catalog
+ *     `effort_levels` / `no_none_effort`): GPT-6.3 Astra, 6.2 Astra/Sol,
+ *     6.1 Sol and 6 Astra run low…max (`none` lands on `low`); 6.1 Terra,
+ *     6 Sol/Luna and the 5.6 line run none…max; 5.2–5.5 run low…xhigh
+ *     (`max` lands on `xhigh`). GPT-5.6 `reasoning.mode = standard|pro` and
+ *     `reasoning.context = auto|all_turns|current_turn` are forwarded
+ *     verbatim. `persistent_reasoning` (GPT-6.3 Astra beta) suppresses
+ *     `reasoning.effort`, which the beta requires to be omitted.
  *   - `prompt_cache_key` — explicit server-side prompt cache pinning
- *     (same concept as Kimi's, now surfaced on the OpenAI wire).
+ *     (same concept as Kimi's, now surfaced on the OpenAI wire), and
+ *     `prompt_cache_retention` (e.g. `"12h"`) for extended retention.
  *   - `text.verbosity = low|medium|high` — response-length tuning.
- *   - `service_tier` — priority / default / flex / scale, affects
- *     rate-limit pool + price.
+ *   - `service_tier` — `default` / `fast` (2x; formerly `priority`) /
+ *     `ultrafast` (6x; GPT-6 Astra, 6.1 Sol, 6.2 Astra/Sol only). Flex is
+ *     not offered on the GPT-6.x line and is dropped there.
+ *   - Built-in `video_read` tool (`options['video_read']`, GPT-6.3 Astra).
  *   - Classified failure events — `response.failed` carries an
  *     `error.code` that drops cleanly into
  *     {@see OpenAIErrorClassifier}.
@@ -73,7 +76,9 @@ use SuperAgent\StreamingHandler;
  *
  * ## Not covered in this initial pass
  *
- *   - Image attachments in `input` (`input_image` content parts)
+ *   - Image / audio attachments in `input` (`input_image` /
+ *     `input_audio` content parts) — the internal Message model has no
+ *     image or audio ContentBlock type yet
  *   - Streaming reasoning content on the Responses path (we accept the
  *     summary form via `reasoning.summary` but don't propagate
  *     per-token reasoning deltas into the UI yet — Chat Completions
@@ -93,13 +98,8 @@ class OpenAIResponsesProvider extends OpenAIProvider implements \SuperAgent\Prov
 
     protected function defaultModel(): string
     {
-        // gpt-6-astra is OpenAI's frontier flagship (2026-09-03) and is
-        // Responses-API-native — async tools and mid-turn steering only
-        // exist on this endpoint. gpt-4o-family still works here but its
-        // native home is Chat Completions; we default to the
-        // endpoint-native family so callers who pick this provider get
-        // the intended shape.
-        return 'gpt-6-astra';
+        // GPT-6.3 Astra (2026-12-11) — OpenAI's newest flagship.
+        return 'gpt-6.3-astra';
     }
 
     protected function chatCompletionsPath(): string
@@ -302,12 +302,32 @@ class OpenAIResponsesProvider extends OpenAIProvider implements \SuperAgent\Prov
             $body['instructions'] = $instructions;
         }
 
+        $model = (string) ($options['model'] ?? $this->model);
+
         if (! empty($tools)) {
             $body['tools'] = $this->convertToolsToResponses(
                 $tools,
-                $this->resolveAsyncTools($tools, $options, (string) ($options['model'] ?? $this->model)),
+                $this->resolveAsyncTools($tools, $options, $model),
             );
             $body['tool_choice'] = $options['tool_choice'] ?? 'auto';
+        }
+
+        // Built-in `video_read` tool (GPT-6.3 Astra). `true` or a config
+        // array merged into the tool entry.
+        if (! empty($options['video_read'])) {
+            if (empty($this->modelCapabilities($model)['video_read'])) {
+                throw new \SuperAgent\Exceptions\FeatureNotSupportedException(
+                    feature: 'video_read',
+                    provider: $this->providerName(),
+                    model: $model,
+                );
+            }
+            $tool = ['type' => 'video_read'];
+            if (is_array($options['video_read'])) {
+                $tool = array_merge($options['video_read'], $tool);
+            }
+            $body['tools'] = array_merge($body['tools'] ?? [], [$tool]);
+            $body['tool_choice'] ??= $options['tool_choice'] ?? 'auto';
         }
 
         // `max_output_tokens` replaces Chat Completions' `max_tokens`.
@@ -340,6 +360,12 @@ class OpenAIResponsesProvider extends OpenAIProvider implements \SuperAgent\Prov
             $body['prompt_cache_key'] = $cacheKey;
         }
 
+        // Extended prompt-cache retention (`"12h"`, Responses only).
+        if (isset($options['prompt_cache_retention']) && is_string($options['prompt_cache_retention'])
+            && $options['prompt_cache_retention'] !== '') {
+            $body['prompt_cache_retention'] = $options['prompt_cache_retention'];
+        }
+
         // GPT-5.6 explicit prompt caching — e.g. {mode: "explicit"}. On
         // this surface cache writes bill at 1.25x uncached input while
         // reads keep the 90% discount; earlier generations ignore it.
@@ -347,8 +373,9 @@ class OpenAIResponsesProvider extends OpenAIProvider implements \SuperAgent\Prov
             $body['prompt_cache_options'] = $options['prompt_cache_options'];
         }
 
-        if (isset($options['service_tier']) && is_string($options['service_tier'])) {
-            $body['service_tier'] = $options['service_tier'];
+        $tier = $this->resolveServiceTier($options, $model);
+        if ($tier !== null) {
+            $body['service_tier'] = $tier;
         }
 
         // Multi-turn continuation — caller feeds back the response_id
@@ -457,8 +484,8 @@ class OpenAIResponsesProvider extends OpenAIProvider implements \SuperAgent\Prov
      * Which tools may be marked `async: true` on this request.
      *
      * `options['async_tools']` accepts `true` (every tool) or a list of tool
-     * names. Silently ignored on models that don't implement async tools —
-     * sending the field to a 5.6-or-earlier model is a validation error.
+     * names. Silently ignored outside the GPT-6 line — sending the field to a
+     * 5.x model is a validation error.
      *
      * @param  Tool[]               $tools
      * @param  array<string, mixed> $options
@@ -524,11 +551,33 @@ class OpenAIResponsesProvider extends OpenAIProvider implements \SuperAgent\Prov
             $reasoning['context'] = $options['reasoning_context'];
         }
 
+        $model = (string) ($options['model'] ?? $this->model);
+
         if ($reasoning !== null && isset($reasoning['effort']) && is_string($reasoning['effort'])) {
-            $reasoning['effort'] = $this->normalizeEffortForModel(
-                $reasoning['effort'],
-                (string) ($options['model'] ?? $this->model),
-            );
+            $reasoning['effort'] = $this->normalizeEffortForModel($reasoning['effort'], $model);
+        }
+
+        // Persistent-reasoning beta (GPT-6.3 Astra): effort must be omitted.
+        // `true` only drops the effort; an array is merged into `reasoning`
+        // so callers can send the beta's own fields.
+        $persistent = $options['persistent_reasoning'] ?? null;
+        if (! empty($persistent)) {
+            if (empty($this->modelCapabilities($model)['persistent_reasoning'])) {
+                throw new \SuperAgent\Exceptions\FeatureNotSupportedException(
+                    feature: 'persistent_reasoning',
+                    provider: $this->providerName(),
+                    model: $model,
+                );
+            }
+            if (is_array($persistent)) {
+                $reasoning = array_merge($reasoning ?? [], $persistent);
+            }
+            if ($reasoning !== null) {
+                unset($reasoning['effort']);
+                if ($reasoning === []) {
+                    $reasoning = null;
+                }
+            }
         }
 
         return $reasoning;
@@ -543,53 +592,17 @@ class OpenAIResponsesProvider extends OpenAIProvider implements \SuperAgent\Prov
     }
 
     /**
-     * Keep the effort value legal for the generation being targeted.
-     * GPT-5.6 retired `minimal` and added `none` + `max`; the pre-5.6 dial
-     * runs minimal…xhigh with no `none`. Unrecognised values pass through
-     * untouched so server-side additions keep working without a release.
+     * Keep the effort value legal for the model being targeted — see
+     * {@see OpenAIProvider::clampEffortForModel()}. Kept as the override
+     * point subclasses (Meta) hook for their own dials.
      */
     protected function normalizeEffortForModel(string $effort, string $model): string
     {
-        $tier = strtolower(trim($effort));
-
-        if ($this->isGpt6($model)) {
-            // GPT-6 Astra runs low…max and — unlike the 5.6 tiers — does
-            // NOT accept `none`. Anything that means "don't think" has to
-            // land on `low` or the request 400s.
-            return match ($tier) {
-                'off', 'disabled', 'false', 'none', 'minimal' => 'low',
-                'mid' => 'medium',
-                'highest', 'ultra' => 'max',
-                default => $tier,
-            };
-        }
-
-        if ($this->isGpt56($model)) {
-            return match ($tier) {
-                'off', 'disabled', 'false' => 'none',
-                'minimal' => 'low',
-                'mid' => 'medium',
-                'highest' => 'max',
-                default => $tier,
-            };
-        }
-
-        return match ($tier) {
-            'off', 'disabled', 'false', 'none' => 'minimal',
-            'mid' => 'medium',
-            'max', 'highest' => 'xhigh',
-            default => $tier,
-        };
-    }
-
-    protected function isGpt56(string $model): bool
-    {
-        return str_starts_with(strtolower($model), 'gpt-5.6');
+        return $this->clampEffortForModel($effort, $model);
     }
 
     /**
-     * GPT-6 generation (Astra and any later 6.x id). Gates the effort dial
-     * (no `none`) and the async-tool surface.
+     * GPT-6 generation (any 6.x id). Gates the async-tool surface.
      */
     protected function isGpt6(string $model): bool
     {
@@ -598,18 +611,14 @@ class OpenAIResponsesProvider extends OpenAIProvider implements \SuperAgent\Prov
 
     /**
      * Uniform effort dial ({@see \SuperAgent\Providers\Capabilities\SupportsReasoningEffort}).
-     * Emits the Responses-API `reasoning.effort` fragment, normalized for
-     * the configured model's generation. Unknown tiers yield [] per the
-     * interface contract.
+     * Emits the Responses-API `reasoning.effort` fragment, clamped to the
+     * configured model's dial. Unknown tiers yield [] per the interface
+     * contract.
      */
     public function reasoningEffortFragment(string $effort): array
     {
-        $tier = strtolower(trim($effort));
-        $known = [
-            'off', 'disabled', 'false', 'none', 'minimal',
-            'low', 'mid', 'medium', 'high', 'xhigh', 'max', 'highest',
-        ];
-        if (! in_array($tier, $known, true)) {
+        $tier = $this->normalizeEffortAlias($effort);
+        if (! in_array($tier, self::EFFORT_ORDER, true)) {
             return [];
         }
         return ['reasoning' => ['effort' => $this->normalizeEffortForModel($tier, $this->model)]];
