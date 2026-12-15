@@ -55,6 +55,32 @@ class ModelCatalog
     private static array $meta = [];
 
     /**
+     * provider key => default model id, from `providers[p].default` of the
+     * sources ingested so far (a later source wins).
+     *
+     * @var array<string,string>
+     *
+     * @since 1.2.6
+     */
+    private static array $defaults = [];
+
+    /** @var array<string,string>|null Defaults of the bundled file alone (lazy). */
+    private static ?array $bundledDefaults = null;
+
+    /**
+     * Registry keys that speak another wire to the same vendor's models and
+     * so share that vendor's catalog block and default.
+     *
+     * @since 1.2.6
+     */
+    private const DEFAULT_OF = [
+        'openai-responses' => 'openai',
+        'qwen-native' => 'qwen',
+        'qwen-anthropic' => 'qwen',
+        'meta-responses' => 'meta',
+    ];
+
+    /**
      * Pricing + catalog entry for a specific model id.
      * Returns null if the model isn't known.
      *
@@ -168,6 +194,71 @@ class ModelCatalog
     {
         self::ensureLoaded();
         return self::$byProvider[$provider] ?? [];
+    }
+
+    /**
+     * The model a provider uses when none is named: `providers[p].default` of
+     * the catalog. Every provider class reads its default here, so a host that
+     * shows or stores "the default" asks the same place the SDK does instead
+     * of copying a model id that goes stale on the next release.
+     *
+     * Accepts registry keys (`openai-responses`, `qwen-native`, …); null for a
+     * provider the catalog has no default for (a local server such as
+     * LM Studio, or an unknown key). A catalog loaded with `loadFromFile()`
+     * that names no default for a provider keeps the bundled one.
+     *
+     * @since 1.2.6
+     */
+    public static function defaultFor(string $provider): ?string
+    {
+        self::ensureLoaded();
+        $key = self::DEFAULT_OF[$provider] ?? $provider;
+
+        return self::$defaults[$key] ?? self::bundledDefaults()[$key] ?? null;
+    }
+
+    /**
+     * defaultFor() for a provider class that must have one: the bundled
+     * catalog names a default for every provider it ships a class for, and a
+     * test keeps it that way.
+     *
+     * @internal
+     */
+    public static function requireDefault(string $provider): string
+    {
+        return self::defaultFor($provider)
+            ?? throw new \LogicException("The model catalog names no default model for provider '{$provider}'.");
+    }
+
+    /**
+     * Every catalog provider's default model, keyed by catalog provider.
+     *
+     * @return array<string,string>
+     *
+     * @since 1.2.6
+     */
+    public static function defaults(): array
+    {
+        self::ensureLoaded();
+
+        return self::$defaults + self::bundledDefaults();
+    }
+
+    /** @return array<string,string> */
+    private static function bundledDefaults(): array
+    {
+        if (self::$bundledDefaults === null) {
+            self::$bundledDefaults = [];
+            $raw = is_readable(self::bundledPath()) ? file_get_contents(self::bundledPath()) : false;
+            $data = $raw === false ? null : json_decode($raw, true);
+            foreach ((is_array($data) ? ($data['providers'] ?? []) : []) as $key => $block) {
+                if (is_array($block) && is_string($block['default'] ?? null) && $block['default'] !== '') {
+                    self::$bundledDefaults[(string) $key] = $block['default'];
+                }
+            }
+        }
+
+        return self::$bundledDefaults;
     }
 
     /**
@@ -504,6 +595,7 @@ class ModelCatalog
     {
         self::$byId = null;
         self::$byProvider = null;
+        self::$defaults = [];
         self::$sourcesLoaded = false;
     }
 
@@ -616,6 +708,9 @@ class ModelCatalog
             return;
         }
         foreach ($providers as $providerKey => $providerBlock) {
+            if (is_array($providerBlock) && is_string($providerBlock['default'] ?? null) && $providerBlock['default'] !== '') {
+                self::$defaults[(string) $providerKey] = $providerBlock['default'];
+            }
             $models = $providerBlock['models'] ?? [];
             if (! is_array($models)) {
                 continue;

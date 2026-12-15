@@ -54,7 +54,7 @@ class GeminiProvider implements LLMProvider
         $baseUrl = rtrim($config['base_url'] ?? 'https://generativelanguage.googleapis.com', '/') . '/';
         // Gemini 4 Hydrogen (GA 2026-11-12) is Google's default
         // general-purpose model and the recommended upgrade from 3.8 Flash.
-        $this->model = $config['model'] ?? 'gemini-4-hydrogen';
+        $this->model = $config['model'] ?? ModelCatalog::requireDefault('gemini');
         $this->maxTokens = $config['max_tokens'] ?? 8192;
         $this->maxRetries = $config['max_retries'] ?? 3;
         // Sent on every request when the host configured them; a per-call

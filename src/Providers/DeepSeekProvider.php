@@ -197,7 +197,7 @@ class DeepSeekProvider extends ChatCompletionsProvider implements SupportsThinki
      */
     protected function defaultModel(): string
     {
-        return 'deepseek-flash';
+        return ModelCatalog::requireDefault('deepseek');
     }
 
     /**

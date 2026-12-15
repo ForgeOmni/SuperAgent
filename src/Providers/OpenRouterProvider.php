@@ -46,7 +46,7 @@ class OpenRouterProvider extends ChatCompletionsProvider
 
     protected function defaultModel(): string
     {
-        return 'anthropic/claude-sonnet-5.5';
+        return ModelCatalog::requireDefault('openrouter');
     }
 
     /**

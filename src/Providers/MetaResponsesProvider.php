@@ -127,7 +127,7 @@ class MetaResponsesProvider extends OpenAIResponsesProvider implements SupportsB
 
     protected function defaultModel(): string
     {
-        return 'muse-spark-1.3';
+        return ModelCatalog::requireDefault('meta-responses');
     }
 
     protected function regionToBaseUrl(string $region): string

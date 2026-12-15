@@ -74,7 +74,7 @@ final class QwenAnthropicProvider extends AnthropicProvider
         // Inject defaults BEFORE delegating to AnthropicProvider so its
         // construction logic sees the Qwen-shaped values.
         $config['base_url'] ??= self::DEFAULT_BASE_URL;
-        $config['model']    ??= self::DEFAULT_MODEL;
+        $config['model']    ??= ModelCatalog::requireDefault('qwen-anthropic');
         $config['api_key']  ??= getenv('DASHSCOPE_API_KEY')
             ?: (getenv('QWEN_API_KEY') ?: null);
 

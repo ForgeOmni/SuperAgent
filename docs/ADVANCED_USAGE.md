@@ -11383,3 +11383,19 @@ CostCalculator::calculate('claude-haiku-5-5', new Usage(150_000, 2_000)); // 150
 Also fixed: Cursor rows reused Anthropic and Meta ids, so loading the catalog overwrote those models' provider and capabilities (a test now rejects duplicate ids across providers); `OllamaProvider` and `QwenNativeProvider` threw on every chat (`new AssistantMessage(content: …)`); the checkpoint serializer dropped thinking signatures.
 
 Tests: `CostCalculatorTest` (rewritten — tiers, cache rates, register overrides), `ClaudeModelRulesTest`, `BedrockProviderTest`, `OpenAIModels202612Test`, `OllamaProviderTest`, `QwenAnthropicProviderTest`, plus updated provider, resolver and catalog tests. Full suite green (3671).
+
+
+## 106. Default models from the catalog (v1.2.6)
+
+Every provider block of `resources/models.json` names its default model (`"default": "<id>"`). The provider classes read it when no model is given, and a host reads it the same way:
+
+```php
+use SuperAgent\Providers\ModelCatalog;
+
+ModelCatalog::defaultFor('gemini');           // "gemini-4-hydrogen"
+ModelCatalog::defaultFor('openai-responses'); // the openai default
+ModelCatalog::defaults();                     // ['anthropic' => ..., 'openai' => ..., ...]
+ModelCatalog::modelsFor('gemini');            // every Gemini model, for a picker
+```
+
+A catalog loaded with `loadFromFile()` or `~/.superagent/models.json` may set another default; providers it does not name keep the bundled one. `defaultFor()` returns null for LM Studio and for unknown keys.

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.6] - 2026-12-14
+
+### 💻 Summary
+
+**Each provider's default model is read from the catalog.** `resources/models.json` now names the default of every provider block (`providers[p].default`), and the provider classes read it instead of keeping their own model id. Hosts that show or store "the default model" ask the same place through `ModelCatalog::defaultFor()`, so a default changes in one file on the next release. The defaults themselves are unchanged.
+
+### Added
+
+- `ModelCatalog::defaultFor(string $provider): ?string`: the default model of a provider. Registry keys that share a vendor's models (`openai-responses`, `qwen-native`, `qwen-anthropic`, `meta-responses`) answer that vendor's default. Returns null for LM Studio and unknown keys.
+- `ModelCatalog::defaults()`: every catalog provider's default model.
+- `providers[p].default` in the catalog schema. A catalog loaded with `loadFromFile()` or a user override may move a default; a provider it does not name keeps the bundled default.
+
+### Changed
+
+- Anthropic, OpenAI, OpenAI Responses, OpenRouter, Bedrock, Ollama, Gemini, Kimi, Qwen (all three wires), GLM, MiniMax, Meta (both wires), DeepSeek and Grok start on `ModelCatalog::defaultFor()` when no model is given. `BedrockProvider::DEFAULT_MODEL`, `OllamaProvider::DEFAULT_MODEL` and `QwenAnthropicProvider::DEFAULT_MODEL` remain, and a test keeps them equal to the catalog.
+
 ## [1.2.5] - 2026-12-14
 
 ### 💻 Summary

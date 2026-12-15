@@ -121,7 +121,7 @@ class GlmProvider extends ChatCompletionsProvider implements SupportsThinking, S
 
     protected function defaultModel(): string
     {
-        return 'glm-5.4';
+        return ModelCatalog::requireDefault('glm');
     }
 
     /**

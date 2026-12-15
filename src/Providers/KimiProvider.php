@@ -255,7 +255,7 @@ class KimiProvider extends ChatCompletionsProvider implements SupportsPromptCach
 
     protected function defaultModel(): string
     {
-        return 'kimi-k3.1-pro';
+        return ModelCatalog::requireDefault('kimi');
     }
 
     /**

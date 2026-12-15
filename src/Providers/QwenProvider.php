@@ -153,10 +153,7 @@ class QwenProvider extends ChatCompletionsProvider implements SupportsThinking, 
 
     protected function defaultModel(): string
     {
-        // Qwen4-Max (GA 2026-11-16). For the Anthropic-protocol drop-in
-        // use provider=qwen-anthropic; for DashScope-native body shape use
-        // provider=qwen-native.
-        return 'qwen4-max';
+        return ModelCatalog::requireDefault('qwen');
     }
 
     /**

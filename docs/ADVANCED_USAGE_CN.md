@@ -11938,3 +11938,19 @@ CostCalculator::calculate('claude-haiku-5-5', new Usage(150_000, 2_000)); // 150
 同时修复：Cursor 的行复用了 Anthropic 与 Meta 的 id，加载 catalog 时会覆盖这些模型的 provider 与 capabilities（现在有测试拒绝跨 provider 的重复 id）；`OllamaProvider` 与 `QwenNativeProvider` 每次对话都会抛异常（`new AssistantMessage(content: …)`）；checkpoint 序列化会丢掉 thinking 签名。
 
 测试：`CostCalculatorTest`（重写 —— 分档、缓存价、register 覆盖）、`ClaudeModelRulesTest`、`BedrockProviderTest`、`OpenAIModels202612Test`、`OllamaProviderTest`、`QwenAnthropicProviderTest`，以及更新后的 provider、resolver 与 catalog 测试。全量测试通过（3671）。
+
+
+## 106. 默认模型改由 catalog 提供 (v1.2.6)
+
+`resources/models.json` 的每个 provider 块都写明默认模型（`"default": "<id>"`）。未指定模型时 provider 类读取它，宿主程序也用同一个接口读取：
+
+```php
+use SuperAgent\Providers\ModelCatalog;
+
+ModelCatalog::defaultFor('gemini');           // "gemini-4-hydrogen"
+ModelCatalog::defaultFor('openai-responses'); // 与 openai 相同
+ModelCatalog::defaults();                     // ['anthropic' => ..., 'openai' => ..., ...]
+ModelCatalog::modelsFor('gemini');            // Gemini 的全部模型，供选择列表使用
+```
+
+通过 `loadFromFile()` 或 `~/.superagent/models.json` 加载的 catalog 可以改写默认模型；其中没有写明的 provider 沿用内置默认值。LM Studio 和未知的 key 返回 null。

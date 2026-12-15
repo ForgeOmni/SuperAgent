@@ -121,7 +121,7 @@ class AnthropicProvider implements LLMProvider, SupportsThinking, SupportsReason
         // 'https://host/prefix/' + 'v1/messages' => 'https://host/prefix/v1/messages'.
         $baseUrl = rtrim($config['base_url'] ?? 'https://api.anthropic.com', '/') . '/';
         $this->apiVersion = $config['api_version'] ?? '2023-06-01';
-        $this->model = $config['model'] ?? 'claude-opus-5-5';
+        $this->model = $config['model'] ?? ModelCatalog::requireDefault('anthropic');
         $this->maxTokens = $config['max_tokens'] ?? 8192;
         $this->maxRetries = $config['max_retries'] ?? 3;
 

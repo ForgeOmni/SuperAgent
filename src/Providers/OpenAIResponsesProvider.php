@@ -98,8 +98,7 @@ class OpenAIResponsesProvider extends OpenAIProvider implements \SuperAgent\Prov
 
     protected function defaultModel(): string
     {
-        // GPT-6.3 Astra (2026-12-11) — OpenAI's newest flagship.
-        return 'gpt-6.3-astra';
+        return ModelCatalog::requireDefault('openai-responses');
     }
 
     protected function chatCompletionsPath(): string

@@ -119,11 +119,7 @@ class MetaProvider extends ChatCompletionsProvider implements SupportsReasoningE
 
     protected function defaultModel(): string
     {
-        // Muse Spark 1.3 (2026-09-02) — MSL's agentic coding flagship:
-        // 1M ctx, text/image/video/audio/PDF in, full effort dial.
-        // Muse Ember 1.1 is the recommended low-cost pick, Wonder the
-        // frontier preview — both opt-in by id.
-        return 'muse-spark-1.3';
+        return ModelCatalog::requireDefault('meta');
     }
 
     protected function chatCompletionsPath(): string

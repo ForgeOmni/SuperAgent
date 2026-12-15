@@ -138,7 +138,7 @@ class MiniMaxProvider extends ChatCompletionsProvider implements SupportsThinkin
 
     protected function defaultModel(): string
     {
-        return 'MiniMax-M4';
+        return ModelCatalog::requireDefault('minimax');
     }
 
     protected function chatCompletionsPath(): string

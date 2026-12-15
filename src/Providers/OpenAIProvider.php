@@ -76,7 +76,7 @@ class OpenAIProvider extends ChatCompletionsProvider implements SupportsReasonin
 
     protected function defaultModel(): string
     {
-        return 'gpt-6.3-astra';
+        return ModelCatalog::requireDefault('openai');
     }
 
     protected function resolveBearer(array $config): ?string

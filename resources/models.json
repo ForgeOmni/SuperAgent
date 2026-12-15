@@ -9,6 +9,7 @@
 
     "anthropic": {
       "env": "ANTHROPIC_API_KEY",
+      "default": "claude-opus-5-5",
       "models": [
         {"id": "claude-opus-5-5", "family": "opus", "date": "20260922", "input": 4.0, "output": 20.0, "cache_hit_input": 0.2, "aliases": ["opus", "claude-opus", "claude-opus-5-5", "opus-5-5", "opus-5.5"], "capabilities": {"streaming": true, "tools": true, "thinking": true, "adaptive_thinking": true, "interleaved_thinking": true, "multimodal": true, "effort_control": true, "reasoning_effort": true, "per_message_effort": true, "context_cache": "auto", "cache_min_tokens": 512, "mcp": true, "no_sampling_params": true, "no_prefill": true, "thinking_display_updates": true, "thinking_binding": true, "refusal_stop_details": true, "computer_tool": "computer_toolset_20260801", "max_context": 1000000, "max_output": 131072, "workflows": true, "agent_orchestration": true, "fast_mode": true, "thinking_always_on": true, "no_forced_tool_choice": true, "default_effort": "medium"}, "description": "Opus 5.5 (2026-09-22) — current flagship Opus and the zero-config anthropic default. $4 in / $0.20 cache-read / $20 out per M; fast mode $8/$40 (`speed: fast`). Thinking always on (no `disabled`, no budget_tokens), effort low…max with default MEDIUM (Opus 5 defaulted to high), forced tool_choice rejected, sampling params and prefill rejected, 1M ctx / 128K output"},
         {"id": "claude-fable-5-2", "family": "fable", "date": "20261109", "input": 8.0, "output": 40.0, "cache_hit_input": 0.2, "aliases": ["fable", "claude-fable", "claude-fable-5-2", "fable-5-2", "fable-5.2"], "capabilities": {"streaming": true, "tools": true, "thinking": true, "adaptive_thinking": true, "interleaved_thinking": true, "multimodal": true, "effort_control": true, "reasoning_effort": true, "per_message_effort": true, "context_cache": "auto", "cache_min_tokens": 512, "mcp": true, "no_sampling_params": true, "no_prefill": true, "thinking_display_updates": true, "thinking_binding": true, "refusal_stop_details": true, "computer_tool": "computer_toolset_20260801", "max_context": 1000000, "max_output": 131072, "workflows": true, "agent_orchestration": true, "fast_mode": true, "thinking_always_on": true, "no_forced_tool_choice": true, "preserved_thinking": true, "default_effort": "high"}, "description": "Fable 5.2 (2026-11-09) — Anthropic's most capable widely released model. $8 in / $0.20 cache-read / $40 out per M; fast mode $16/$80 (`speed: fast`). Thinking always on (no `disabled`, no budget_tokens), effort low…max (default high), forced tool_choice rejected, sampling params and prefill rejected. Thinking blocks are bound to the conversation: editing earlier turns returns 400 unless `thinking.block_binding.prefix_mismatch_behavior: drop_block` (beta `thinking-binding-controls-2026-08-01`). Requires 30-day retention (no legacy ZDR)"},
@@ -28,6 +29,7 @@
 
     "openai": {
       "env": "OPENAI_API_KEY",
+      "default": "gpt-6.3-astra",
       "models": [
         {"id": "gpt-6.3-astra", "family": "gpt-6", "date": "20261211", "input": 8.0, "output": 40.0, "cache_hit_input": 0.4, "long_context": {"above": 272000, "input": 16.0, "output": 60.0, "cache_hit_input": 0.8}, "aliases": ["gpt-6", "gpt6", "astra", "gpt-6.3", "gpt-6.3-astra"], "capabilities": {"streaming": true, "tools": true, "vision": true, "thinking": true, "reasoning_effort": true, "effort_control": true, "mcp": true, "max_context": 1050000, "max_output": 128000, "audio": true, "effort_levels": ["low", "medium", "high", "xhigh", "max"], "persistent_reasoning": true, "video_read": true, "fast_mode": true, "multi_agent": true, "ultrafast": false}, "description": "GPT-6.3 Astra (2026-12-11) — OpenAI's newest flagship and the `openai` provider default. 1.05M ctx / 128K output; effort low…max (no `none`). Text + image + audio input, `video_read` Responses tool, persistent-reasoning beta (omit effort when using it). $8 in / $0.40 cached / $40 out per M; above 272K input $16 / $0.80 / $60. Fast mode 2x; no Ultrafast"},
         {"id": "gpt-6.2-astra", "family": "gpt-6", "date": "20261117", "input": 8.0, "output": 40.0, "cache_hit_input": 0.4, "long_context": {"above": 272000, "input": 16.0, "output": 60.0, "cache_hit_input": 0.8}, "aliases": ["gpt-6.2-astra"], "capabilities": {"streaming": true, "tools": true, "vision": true, "thinking": true, "reasoning_effort": true, "effort_control": true, "mcp": true, "max_context": 1050000, "max_output": 128000, "no_none_effort": true, "responses_only_tools": true, "fast_mode": true, "multi_agent": true, "effort_levels": ["low", "medium", "high", "xhigh", "max"], "ultrafast": true}, "description": "GPT-6.2 Astra (2026-11-17). 1.05M ctx / 128K output; effort `none` rejected; tool calling requires the Responses API. $8 in / $0.40 cached / $40 out per M; above 272K input $16 / $0.80 / $60"},
@@ -49,6 +51,7 @@
 
     "gemini": {
       "env": "GEMINI_API_KEY",
+      "default": "gemini-4-hydrogen",
       "models": [
         {"id": "gemini-4-carbon", "family": "gemini-4", "date": "20261110", "input": 4.0, "output": 20.0, "cache_hit_input": 0.2, "aliases": ["gemini-4-carbon", "carbon"], "capabilities": {"streaming": true, "tools": true, "thinking": true, "multimodal": true, "grounding": true, "pdf": true, "video": true, "audio": true, "thinking_level": true, "no_sampling_params": true, "context_cache": "implicit", "no_explicit_cache": true, "background_long_decode": true, "max_context": 1048576, "max_output": 65536, "thinking_levels": ["low", "medium", "high"], "default_thinking_level": "medium"}, "description": "Gemini 4 Carbon (GA 2026-11-10) — Gemini 4's strongest tier (architecture, debugging, science, security). 1M shared ctx, 65K sync output (up to ~1M with `background: true` long decode). thinking_level low|medium|high (default medium; no `minimal`, no thinking_budget). Implicit caching only; sampling params ignored/400. $4 in / $0.20 cached / $20 out per M; Batch/Flex half, Priority 1.8x. From 2027-01-12 cache writes bill 1.25x input"},
         {"id": "gemini-4-neon", "family": "gemini-4", "date": "20261118", "input": 3.0, "output": 15.0, "cache_hit_input": 0.15, "aliases": ["gemini-4-neon", "neon"], "capabilities": {"streaming": true, "tools": true, "thinking": true, "multimodal": true, "grounding": true, "pdf": true, "video": true, "audio": true, "thinking_level": true, "no_sampling_params": true, "context_cache": "implicit", "no_explicit_cache": true, "background_long_decode": true, "max_context": 1048576, "max_output": 65536, "thinking_levels": ["low", "medium", "high", "xhigh"], "default_thinking_level": "high"}, "description": "Gemini 4 Neon (GA 2026-11-18) — between Hydrogen and Carbon. 1M shared ctx, 65K sync output. thinking_level low|medium|high|xhigh (default high). Implicit caching only. $3 in / $0.15 cached / $15 out per M"},
@@ -65,6 +68,7 @@
 
     "openrouter": {
       "env": "OPENROUTER_API_KEY",
+      "default": "anthropic/claude-sonnet-5.5",
       "models": [
         {"id": "anthropic/claude-fable-5.2", "input": 8.0, "output": 40.0, "cache_hit_input": 0.2},
         {"id": "anthropic/claude-opus-5.5", "input": 4.0, "output": 20.0, "cache_hit_input": 0.2},
@@ -121,6 +125,7 @@
 
     "bedrock": {
       "env": "AWS_ACCESS_KEY_ID",
+      "default": "global.anthropic.claude-sonnet-5-5",
       "models": [
         {"id": "global.anthropic.claude-fable-5-2", "input": 8.0, "output": 40.0, "cache_hit_input": 0.2, "description": "Claude Fable 5.2 on Bedrock (bedrock-runtime only, global. / us. profiles; not on bedrock-mantle). Same Covered-Model retention requirement as Fable 5.1. Invoke through a cross-region inference profile; regional (non-global) profiles cost 10% more."},
         {"id": "global.anthropic.claude-opus-5-5", "input": 4.0, "output": 20.0, "cache_hit_input": 0.2, "description": "Claude Opus 5.5 on Bedrock (also bedrock-mantle `anthropic.claude-opus-5-5`). Bedrock still accepts computer_20251124. Invoke through a cross-region inference profile; regional (non-global) profiles cost 10% more."},
@@ -140,6 +145,7 @@
 
     "ollama": {
       "env": null,
+      "default": "gemma4",
       "models": [
         {"id": "qwen3.8", "input": 0.0, "output": 0.0, "capabilities": {"streaming": true, "tools": true, "thinking": true, "vision": true, "max_context": 262144}, "description": "Qwen3.8 27B (`qwen3.8:27b` = latest, 18GB) — 256K ctx, thinking + vision"},
         {"id": "qwen4", "input": 0.0, "output": 0.0, "capabilities": {"streaming": true, "tools": true, "thinking": true, "vision": true, "max_context": 1048576}, "description": "Qwen4 35B-A3B MoE (`qwen4:35b-a3b` = latest) — 1M ctx, thinking + vision"},
@@ -160,6 +166,7 @@
 
     "kimi": {
       "env": "KIMI_API_KEY",
+      "default": "kimi-k3.1-pro",
       "regions": ["intl", "cn"],
       "capabilities": {"streaming": true, "tools": true, "vision": true, "mcp": true},
       "models": [
@@ -172,6 +179,7 @@
 
     "qwen": {
       "env": "QWEN_API_KEY",
+      "default": "qwen4-max",
       "regions": ["intl", "us", "cn", "hk"],
       "capabilities": {"streaming": true, "tools": true, "vision": true, "mcp": true},
       "models": [
@@ -189,6 +197,7 @@
 
     "glm": {
       "env": "GLM_API_KEY",
+      "default": "glm-5.4",
       "regions": ["intl", "cn"],
       "capabilities": {"streaming": true, "tools": true, "vision": true, "mcp": true},
       "models": [
@@ -209,6 +218,7 @@
 
     "minimax": {
       "env": "MINIMAX_API_KEY",
+      "default": "MiniMax-M4",
       "regions": ["intl", "cn"],
       "capabilities": {"streaming": true, "tools": true, "vision": true, "mcp": true},
       "models": [
@@ -221,6 +231,7 @@
 
     "deepseek": {
       "env": "DEEPSEEK_API_KEY",
+      "default": "deepseek-flash",
       "regions": ["default"],
       "capabilities": {"streaming": true, "tools": true, "mcp": true},
       "models": [
@@ -231,6 +242,7 @@
 
     "grok": {
       "env": "XAI_API_KEY",
+      "default": "grok-4.7",
       "regions": ["default"],
       "capabilities": {"streaming": true, "tools": true, "vision": true, "thinking": true, "mcp": true},
       "models": [
@@ -246,6 +258,7 @@
 
     "meta": {
       "env": "META_API_KEY",
+      "default": "muse-spark-1.3",
       "capabilities": {"streaming": true, "tools": true, "vision": true, "mcp": true},
       "models": [
         {"id": "muse-wonder-1.0", "family": "muse-wonder", "date": "20261012", "input": 4.0, "output": 20.0, "cache_hit_input": 0.2, "aliases": ["muse-wonder", "wonder"], "capabilities": {"streaming": true, "tools": true, "vision": true, "video": true, "audio": true, "pdf": true, "thinking": true, "thinking_always_on": true, "reasoning_effort": true, "effort_control": true, "effort_levels": ["minimal", "low", "medium", "high", "xhigh", "max"], "default_effort": "max", "structured_outputs": true, "grounding": true, "computer_use": true, "mcp": true, "max_context": 1048576}, "description": "Muse Wonder 1.0 (preview, 2026-10-12) — Meta frontier model. 1M ctx; text, image, video, audio and PDF in. Effort minimal…max, default max; `none` returns 400. Native computer-use tool + search grounding. $4 in / $0.20 cached / $20 out per M"},

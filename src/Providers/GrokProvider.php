@@ -74,9 +74,7 @@ class GrokProvider extends ChatCompletionsProvider implements SupportsReasoningE
 
     protected function defaultModel(): string
     {
-        // grok-4.7 (2026-09-21) is xAI's flagship — 500K ctx, always-on
-        // reasoning with the low..xhigh dial.
-        return 'grok-4.7';
+        return ModelCatalog::requireDefault('grok');
     }
 
     /**

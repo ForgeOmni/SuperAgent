@@ -114,7 +114,7 @@ class QwenNativeProvider implements LLMProvider, SupportsThinking, SupportsCodeI
         $this->apiKey = $apiKey;
 
         $this->region = $config['region'] ?? 'intl';
-        $this->model = $config['model'] ?? 'qwen4-max';
+        $this->model = $config['model'] ?? ModelCatalog::requireDefault('qwen-native');
         $this->maxTokens = (int) ($config['max_tokens'] ?? 8192);
         $this->maxRetries = (int) ($config['max_retries'] ?? 3);
 

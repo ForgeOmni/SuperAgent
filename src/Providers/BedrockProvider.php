@@ -63,7 +63,7 @@ class BedrockProvider implements LLMProvider
             throw new ProviderException('AWS secret key is required', 'bedrock');
 
         $this->region = $config['region'] ?? $config['aws_region'] ?? 'us-east-1';
-        $this->model = $config['model'] ?? self::DEFAULT_MODEL;
+        $this->model = $config['model'] ?? ModelCatalog::requireDefault('bedrock');
         $this->maxTokens = $config['max_tokens'] ?? 4096;
         $this->maxRetries = $config['max_retries'] ?? 3;
 

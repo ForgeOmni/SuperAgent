@@ -12492,3 +12492,19 @@ CostCalculator::calculate('claude-haiku-5-5', new Usage(150_000, 2_000)); // 150
 Également corrigé : les lignes Cursor réutilisaient des ids Anthropic et Meta, si bien que le chargement du catalogue écrasait le provider et les capabilities de ces modèles (un test rejette désormais les ids dupliqués entre providers) ; `OllamaProvider` et `QwenNativeProvider` levaient une exception à chaque échange (`new AssistantMessage(content: …)`) ; le sérialiseur de checkpoint perdait les signatures de thinking.
 
 Tests : `CostCalculatorTest` (réécrit — paliers, prix de cache, surcharges via register), `ClaudeModelRulesTest`, `BedrockProviderTest`, `OpenAIModels202612Test`, `OllamaProviderTest`, `QwenAnthropicProviderTest`, ainsi que les tests de providers, du resolver et du catalogue mis à jour. Suite complète au vert (3671).
+
+
+## 106. Modèles par défaut tirés du catalogue (v1.2.6)
+
+Chaque bloc fournisseur de `resources/models.json` indique son modèle par défaut (`"default": "<id>"`). Les classes de fournisseur le lisent quand aucun modèle n'est donné, et une application hôte le lit de la même manière :
+
+```php
+use SuperAgent\Providers\ModelCatalog;
+
+ModelCatalog::defaultFor('gemini');           // "gemini-4-hydrogen"
+ModelCatalog::defaultFor('openai-responses'); // le défaut d'openai
+ModelCatalog::defaults();                     // ['anthropic' => ..., 'openai' => ..., ...]
+ModelCatalog::modelsFor('gemini');            // tous les modèles Gemini, pour une liste de choix
+```
+
+Un catalogue chargé par `loadFromFile()` ou `~/.superagent/models.json` peut changer un défaut ; les fournisseurs qu'il ne nomme pas gardent le défaut intégré. `defaultFor()` renvoie null pour LM Studio et pour les clés inconnues.

@@ -45,7 +45,7 @@ class OllamaProvider implements LLMProvider
         // Without it, absolute paths like 'api/chat' would replace the entire path component
         // of base_uri, silently dropping any custom path prefix.
         $baseUrl = rtrim($config['base_url'] ?? 'http://localhost:11434', '/') . '/';
-        $this->model = $config['model'] ?? self::DEFAULT_MODEL;
+        $this->model = $config['model'] ?? ModelCatalog::requireDefault('ollama');
         $this->maxTokens = $config['max_tokens'] ?? 2048;
         $this->maxRetries = $config['max_retries'] ?? 3;
         $this->temperature = $config['temperature'] ?? 0.7;
