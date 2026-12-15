@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.7] - 2026-12-15
+
+### 💻 Summary
+
+**Any OpenAI-compatible server is a provider.** The registry key `openai-compatible` calls a Chat Completions server at an address of your own, such as vLLM, llama.cpp's server or a company gateway in front of models you host. It assumes nothing of OpenAI's own models, and the models it offers are read from the server.
+
+### Added
+
+- `OpenAICompatibleProvider` (registry key `openai-compatible`): `base_url` and `model` are required, `api_key` is optional, `http_headers` pass through. The model catalog has no entries and no default for it.
+- `OpenAICompatibleProvider::listModels(array $config): list<string>`: the model ids the server lists on `GET v1/models`, read on every call and not cached.
+- `ModelCatalogRefresher::fetch(string $provider, array $config = [])`: the normalized live model list of a provider without writing the per-provider cache.
+
 ## [1.2.6] - 2026-12-14
 
 ### 💻 Summary

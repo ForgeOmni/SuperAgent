@@ -25,6 +25,9 @@ class ProviderRegistry
         'ollama' => OllamaProvider::class,
         // Local LM Studio server — OpenAI-compat, default port 1234.
         'lmstudio' => LMStudioProvider::class,
+        // Any Chat Completions server at an address of your own (vLLM,
+        // llama.cpp, a company gateway). `base_url` and `model` required.
+        'openai-compatible' => OpenAICompatibleProvider::class,
         'gemini' => GeminiProvider::class,
         'kimi' => KimiProvider::class,
         'qwen' => QwenProvider::class,
@@ -136,6 +139,11 @@ class ProviderRegistry
         'lmstudio' => [
             'model' => 'qwen2.5-coder-7b-instruct',
             'base_url' => 'http://localhost:1234',
+            'max_tokens' => 4096,
+            'max_retries' => 3,
+        ],
+        // No model and no address of its own: both come from the caller.
+        'openai-compatible' => [
             'max_tokens' => 4096,
             'max_retries' => 3,
         ],

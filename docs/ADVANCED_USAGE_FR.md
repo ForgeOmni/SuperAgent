@@ -12508,3 +12508,23 @@ ModelCatalog::modelsFor('gemini');            // tous les modèles Gemini, pour 
 ```
 
 Un catalogue chargé par `loadFromFile()` ou `~/.superagent/models.json` peut changer un défaut ; les fournisseurs qu'il ne nomme pas gardent le défaut intégré. `defaultFor()` renvoie null pour LM Studio et pour les clés inconnues.
+
+## 107. Tout serveur compatible OpenAI (v1.2.7)
+
+La clé de registre `openai-compatible` appelle un serveur Chat Completions à une adresse qui vous appartient : vLLM, le serveur de llama.cpp, LocalAI, ou une passerelle d'entreprise placée devant des modèles que vous hébergez. `base_url` et `model` sont obligatoires, car il n'existe ni point d'accès public ni modèle présent sur tous ces serveurs. `api_key` est facultative ; sans elle, un bearer de substitution est envoyé.
+
+```php
+use SuperAgent\Providers\OpenAICompatibleProvider;
+use SuperAgent\Providers\ProviderRegistry;
+
+$server = ['base_url' => 'http://127.0.0.1:8000', 'api_key' => getenv('MY_GATEWAY_KEY')]; // api_key optional
+
+OpenAICompatibleProvider::listModels($server);   // ['my-served-model', ...] — asked of the server, not cached
+
+$provider = ProviderRegistry::createForHost('openai-compatible', $server + [
+    'model' => 'my-served-model',
+    'extra' => ['http_headers' => ['X-Tenant' => 'acme']],
+]);
+```
+
+Le catalogue de modèles n'a ni entrée ni modèle par défaut pour cette clé : `ModelCatalog::defaultFor('openai-compatible')` renvoie null. `listModels()` lit `GET v1/models` du serveur à chaque appel. `ModelCatalogRefresher::fetch()` effectue la même lecture pour tout fournisseur pris en charge et renvoie les lignes normalisées sans écrire le cache.

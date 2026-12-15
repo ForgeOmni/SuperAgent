@@ -3,7 +3,7 @@
 [![Version PHP](https://img.shields.io/badge/php-%3E%3D8.1-blue)](https://www.php.net/)
 [![Version Laravel](https://img.shields.io/badge/laravel-%3E%3D10.0-orange)](https://laravel.com)
 [![Licence](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.2.6-purple)](https://github.com/forgeomni/superagent)
+[![Version](https://img.shields.io/badge/version-1.2.7-purple)](https://github.com/forgeomni/superagent)
 
 > **🌍 Langue**: [English](README.md) | [中文](README_CN.md) | [Français](README_FR.md)
 > **📖 Documentation**: [Installation FR](INSTALL_FR.md) · [Installation EN](INSTALL.md) · [安装](INSTALL_CN.md) · [Utilisation avancée](docs/ADVANCED_USAGE_FR.md) · [Docs API](docs/)
@@ -127,6 +127,7 @@ Quatorze providers pilotés par un registre, avec URL de base par région et plu
 | `bedrock` | AWS Bedrock | AWS SigV4 ; défaut `global.anthropic.claude-sonnet-5-5` |
 | `ollama` | Ollama local | Aucune auth — localhost:11434 par défaut ; modèle par défaut `gemma4` |
 | `lmstudio` | Serveur LM Studio local | Auth placeholder — localhost:1234 par défaut *(depuis v0.9.1)* |
+| `openai-compatible` | Tout serveur Chat Completions à votre propre adresse (vLLM, llama.cpp, passerelle d'entreprise) | `base_url` et `model` obligatoires, clé facultative ; `OpenAICompatibleProvider::listModels()` interroge le serveur *(depuis v1.2.7)* |
 
 Modes d'authentification, par priorité :
 

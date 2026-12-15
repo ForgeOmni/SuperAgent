@@ -11954,3 +11954,23 @@ ModelCatalog::modelsFor('gemini');            // Gemini 的全部模型，供选
 ```
 
 通过 `loadFromFile()` 或 `~/.superagent/models.json` 加载的 catalog 可以改写默认模型；其中没有写明的 provider 沿用内置默认值。LM Studio 和未知的 key 返回 null。
+
+## 107. 任意 OpenAI 兼容服务 (v1.2.7)
+
+注册键 `openai-compatible` 调用你自己地址上的 Chat Completions 服务：vLLM、llama.cpp 的 server、LocalAI，或公司内部放在自托管模型前面的网关。`base_url` 和 `model` 必填，因为这类服务没有公共端点，也没有每台服务器都有的模型。`api_key` 可选；不提供时发送占位的 bearer。
+
+```php
+use SuperAgent\Providers\OpenAICompatibleProvider;
+use SuperAgent\Providers\ProviderRegistry;
+
+$server = ['base_url' => 'http://127.0.0.1:8000', 'api_key' => getenv('MY_GATEWAY_KEY')]; // api_key optional
+
+OpenAICompatibleProvider::listModels($server);   // ['my-served-model', ...] — asked of the server, not cached
+
+$provider = ProviderRegistry::createForHost('openai-compatible', $server + [
+    'model' => 'my-served-model',
+    'extra' => ['http_headers' => ['X-Tenant' => 'acme']],
+]);
+```
+
+模型 catalog 里没有这个键的条目和默认值：`ModelCatalog::defaultFor('openai-compatible')` 返回 null。`listModels()` 每次调用都读取服务器的 `GET v1/models`。`ModelCatalogRefresher::fetch()` 对所有受支持的 provider 做同样的读取，返回规范化后的行，不写缓存。

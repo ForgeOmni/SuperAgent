@@ -48,6 +48,7 @@ class ModelCatalogDefaultsTest extends TestCase
         }
         $this->assertSame(ModelCatalog::defaultFor('openai'), ModelCatalog::defaultFor('openai-responses'));
         $this->assertNull(ModelCatalog::defaultFor('lmstudio'), 'a local server has no catalog default');
+        $this->assertNull(ModelCatalog::defaultFor('openai-compatible'), 'a server of your own has no catalog default');
         $this->assertNull(ModelCatalog::defaultFor('no-such-provider'));
         $this->assertSame(ModelCatalog::defaultFor('gemini'), ModelCatalog::defaults()['gemini']);
     }

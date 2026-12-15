@@ -3,7 +3,7 @@
 [![PHP Version](https://img.shields.io/badge/php-%3E%3D8.1-blue)](https://www.php.net/)
 [![Laravel Version](https://img.shields.io/badge/laravel-%3E%3D10.0-orange)](https://laravel.com)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.2.6-purple)](https://github.com/forgeomni/superagent)
+[![Version](https://img.shields.io/badge/version-1.2.7-purple)](https://github.com/forgeomni/superagent)
 
 > **🌍 Language**: [English](README.md) | [中文](README_CN.md) | [Français](README_FR.md)
 > **📖 Docs**: [Installation](INSTALL.md) · [安装](INSTALL_CN.md) · [Installation FR](INSTALL_FR.md) · [Advanced usage](docs/ADVANCED_USAGE.md) · [API docs](docs/)
@@ -127,6 +127,7 @@ Fourteen registry-backed providers, with region-aware base URLs and multiple aut
 | `bedrock` | AWS Bedrock | AWS SigV4; default `global.anthropic.claude-sonnet-5-5` |
 | `ollama` | Local Ollama daemon | No auth — localhost:11434 by default; default model `gemma4` |
 | `lmstudio` | Local LM Studio server | Placeholder auth — localhost:1234 by default *(since v0.9.1)* |
+| `openai-compatible` | Any Chat Completions server at your own address (vLLM, llama.cpp, a company gateway) | `base_url` and `model` required, key optional; `OpenAICompatibleProvider::listModels()` asks the server *(since v1.2.7)* |
 
 Auth options, by priority:
 

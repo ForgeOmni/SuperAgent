@@ -89,6 +89,40 @@ class ModelCatalogRefresher
     }
 
     /**
+     * The live model list of `$provider`, normalized, without touching the
+     * cache: for a caller that keeps the list itself, and for
+     * `openai-compatible`, whose server is named by `base_url` and whose
+     * list belongs to that one server rather than to a provider.
+     *
+     * `openai-compatible` needs `base_url`; its `api_key` is optional and
+     * `http_headers` are sent as given.
+     *
+     * @param array{api_key?:string, base_url?:string, region?:string, timeout?:int, http_headers?:array<string,string>} $config
+     * @return list<array<string,mixed>> normalized model entries
+     * @throws \RuntimeException on network / parse / unsupported provider
+     * @since 1.2.7
+     */
+    public static function fetch(string $provider, array $config = []): array
+    {
+        $custom = $provider === 'openai-compatible';
+        $apiKey = $config['api_key'] ?? ($custom ? null : self::apiKeyFromEnv($provider));
+        if ($apiKey === null || $apiKey === '') {
+            if (! $custom) {
+                throw new \RuntimeException("Cannot list {$provider} models: no API key in config or env");
+            }
+            $apiKey = OpenAICompatibleProvider::PLACEHOLDER_KEY;
+        }
+        if ($custom && trim((string) ($config['base_url'] ?? '')) === '') {
+            throw new \RuntimeException("Cannot list openai-compatible models: no 'base_url' in config");
+        }
+
+        $baseUrl = $config['base_url'] ?? self::baseUrlFor($provider, $config['region'] ?? null);
+        $extra = is_array($config['http_headers'] ?? null) ? $config['http_headers'] : [];
+
+        return self::normalize($provider, self::httpGetModels($provider, $baseUrl, $apiKey, (int) ($config['timeout'] ?? 20), $extra));
+    }
+
+    /**
      * Refresh every provider for which env credentials are available,
      * skipping ones without keys and ones that aren't supported.
      *
@@ -182,9 +216,15 @@ class ModelCatalogRefresher
         string $baseUrl,
         string $apiKey,
         int $timeout,
+        array $extraHeaders = [],
     ): array {
         $base = rtrim($baseUrl, '/') . '/';
         $headers = self::authHeadersFor($provider, $apiKey);
+        foreach ($extraHeaders as $name => $value) {
+            if (is_string($name) && $name !== '' && is_scalar($value)) {
+                $headers[$name] = (string) $value;
+            }
+        }
 
         $client = self::$clientFactory !== null
             ? (self::$clientFactory)($base, $apiKey, $headers, $timeout)

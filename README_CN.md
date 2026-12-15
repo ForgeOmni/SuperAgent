@@ -3,7 +3,7 @@
 [![PHP 版本](https://img.shields.io/badge/php-%3E%3D8.1-blue)](https://www.php.net/)
 [![Laravel 版本](https://img.shields.io/badge/laravel-%3E%3D10.0-orange)](https://laravel.com)
 [![许可证](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![版本](https://img.shields.io/badge/version-1.2.6-purple)](https://github.com/forgeomni/superagent)
+[![版本](https://img.shields.io/badge/version-1.2.7-purple)](https://github.com/forgeomni/superagent)
 
 > **🌍 语言**: [English](README.md) | [中文](README_CN.md) | [Français](README_FR.md)
 > **📖 文档**: [安装](INSTALL_CN.md) · [Installation EN](INSTALL.md) · [Installation FR](INSTALL_FR.md) · [高级用法](docs/ADVANCED_USAGE_CN.md) · [API 文档](docs/)
@@ -127,6 +127,7 @@ superagent "检查 composer.json，告诉我这个项目目标 PHP 版本"
 | `bedrock` | AWS Bedrock | AWS SigV4；默认 `global.anthropic.claude-sonnet-5-5` |
 | `ollama` | 本地 Ollama daemon | 无需 auth — 默认 localhost:11434；默认模型 `gemma4` |
 | `lmstudio` | 本地 LM Studio server | 占位 auth — 默认 localhost:1234 *（v0.9.1 起）* |
+| `openai-compatible` | 你自己地址上的任意 Chat Completions 服务（vLLM、llama.cpp、公司内部网关） | `base_url` 和 `model` 必填，key 可选；`OpenAICompatibleProvider::listModels()` 向服务器读取模型 *（v1.2.7 起）* |
 
 认证方式，按优先级：
 
